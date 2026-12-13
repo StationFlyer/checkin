@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Log in · Check-in</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Check-in">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#2f55e0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{--bg:#f4f5fa;--card:#fff;--text:#161a2b;--mut:#6b7186;--acc:#2f55e0;--accx:#e6ebfd;--bad:#c4572f;--line:#dfe2ee;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#10121b;--card:#1a1d2b;--text:#eceefa;--mut:#9aa0ba;--acc:#7b97ff;--accx:#25305c;--bad:#f09a73;--line:#2b2f45;color-scheme:dark}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:400px;margin:0 auto;padding:9vh 20px 32px}
+.logo{width:76px;height:76px;border-radius:18px;display:block;margin:0 0 18px}
+h1{font-size:30px;letter-spacing:-.02em;margin:0 0 6px}
+.mut{color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:22px}
+label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}label:first-child{margin-top:0}
+input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%}
+button{font:inherit;width:100%;border:0;border-radius:12px;padding:13px 14px;background:var(--accx);color:var(--acc);font-weight:600;cursor:pointer;touch-action:manipulation;transition:transform .12s}
+button:active{transform:scale(.98)}button:disabled{opacity:.6}
+button.pri{background:var(--acc);color:var(--bg);margin-top:16px}
+#signup{margin-top:10px}
+.err{color:var(--bad);margin:12px 0 0;min-height:1em}
+.skip{text-align:center;margin:22px 0 0;font-size:14px}.skip a{color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+<img class="logo" src="icon-192.png" alt="">
+<h1>Check-in</h1>
+<p class="mut" style="margin:0">Log in to keep your habits in sync on all your devices.</p>
+<form id="f" class="card">
+<label for="em">Email</label>
+<input id="em" type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" required>
+<label for="pw">Password</label>
+<input id="pw" type="password" autocomplete="current-password" placeholder="At least 6 characters" required>
+<p class="err" id="err" role="alert"></p>
+<button class="pri" type="submit" id="login">Log in</button>
+<button type="button" id="signup">Create account</button>
+</form>
+<p class="skip"><a href="index.html#today" id="skip">Skip for now and use this device only</a></p>
+</main>
+<script>
+const SB='https://snxaoxgnurdxbfhmcdhc.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNueGFveGdudXJkeGJmaG1jZGhjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNzY1NjQsImV4cCI6MjExMjc1MjU2NH0.XJmuHevumsnpI2zRfU-vJiKISzm0fYHu8_Cc-Ou69Jc';
+const $=id=>document.getElementById(id),err=t=>{$('err').textContent=t};
+const go=()=>location.replace('index.html#today');
+try{if(localStorage.getItem('checkin-sess'))go()}catch(e){}
+let busy=false;
+function setBusy(b){busy=b;$('login').disabled=b;$('signup').disabled=b}
+async function auth(kind){
+ if(busy)return;
+ const em=$('em').value.trim(),pw=$('pw').value;
+ if(!em||pw.length<6){err('Enter your email and a password of at least 6 characters.');return}
+ setBusy(true);err('');
+ try{
+  const r=await fetch(SB+(kind==='signup'?'/auth/v1/signup':'/auth/v1/token?grant_type=password'),{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json',Authorization:'Bearer '+KEY},body:JSON.stringify({email:em,password:pw})});
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok){err((j&&(j.msg||j.error_description||j.message))||'Something went wrong. Try again.');return}
+  if(!j||!j.access_token){err('Check your email to confirm your account, then log in.');return}
+  try{
+   localStorage.setItem('checkin-sess',JSON.stringify({at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,uid:j.user&&j.user.id,email:(j.user&&j.user.email)||em}));
+   localStorage.removeItem('checkin-guest');
+  }catch(e){err('Your browser blocked saving the login. Turn off private browsing and try again.');return}
+  go();
+ }catch(e){err('Couldn’t reach the server. Check your connection and try again.')}
+ finally{setBusy(false)}}
+$('f').addEventListener('submit',e=>{e.preventDefault();auth('login')});
+$('signup').addEventListener('click',()=>auth('signup'));
+$('skip').addEventListener('click',()=>{try{localStorage.setItem('checkin-guest','1')}catch(e){}});
+</script>
+</body>
+</html>

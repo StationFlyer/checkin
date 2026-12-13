@@ -86,6 +86,7 @@ details summary{cursor:pointer;padding:12px 0 2px}
 .edh{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
 @media (prefers-reduced-motion:reduce){#editor .ed{animation:none}}
 .syncbar{display:block;margin:-6px 0 12px;font-size:13px;color:var(--acc);text-decoration:none}
+.lnk{display:inline-block;border-radius:12px;padding:10px 14px;background:var(--acc);color:var(--bg);font-weight:600;text-decoration:none}
 </style>
 </head>
 <body>
@@ -280,8 +281,10 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.ef;if(f&&E)E.d[f]=e.target.value});
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.edit){e.preventDefault();edOpen(e.target.dataset.edit)}});
 const SB='https://snxaoxgnurdxbfhmcdhc.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNueGFveGdudXJkeGJmaG1jZGhjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNzY1NjQsImV4cCI6MjExMjc1MjU2NH0.XJmuHevumsnpI2zRfU-vJiKISzm0fYHu8_Cc-Ou69Jc';
-let sess=null,stText='',outArm=false,syncing=false,again=false,stTimer=null;
+let sess=null,stText='',outArm=false,forceOut=false,syncing=false,again=false,stTimer=null;
 try{const r=localStorage.getItem('checkin-sess');if(r)sess=JSON.parse(r)}catch(e){}
+const isGuest=()=>{try{return localStorage.getItem('checkin-guest')==='1'}catch(e){return false}};
+if(!sess&&!isGuest())location.replace('login.html');
 async function api(path,opt,tok){
  const h=Object.assign({apikey:KEY,'Content-Type':'application/json',Authorization:'Bearer '+(tok||KEY)},(opt&&opt.headers)||{});
  const r=await fetch(SB+path,Object.assign({},opt,{headers:h}));let j=null;try{j=await r.json()}catch(e){}
@@ -295,7 +298,7 @@ async function token(){
  if(sess.exp-Date.now()>60000)return sess.at;
  const r=await api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:sess.rt})});
  if(r.ok&&r.j&&r.j.access_token){setSess(r.j);return sess.at}
- if(r.status>=400&&r.status<500){dropSess();if(canRender())render()}
+ if(r.status>=400&&r.status<500){dropSess();location.replace('login.html')}
  return null}
 const errTxt=r=>((r.j&&(r.j.message||r.j.msg||r.j.error_description))||'Request failed')+' ('+r.status+')';
 function setStatus(t){stText=t;const el=document.getElementById('syncst');if(el)el.textContent=t}
@@ -315,7 +318,7 @@ async function sync(){
   const g=await api('/rest/v1/user_data?select=data&user_id=eq.'+sess.uid,{},tk);
   if(!g.ok)throw new Error(errTxt(g));
   const row=g.j&&g.j[0],rem=row&&row.data&&Array.isArray(row.data.metrics)?row.data:null;
-  if(S.owner&&S.owner!==sess.uid){S={metrics:[],log:{},ts:0};changed=true}
+  if(S.owner&&S.owner!==sess.uid)delete S.owner;
   let push=false;
   if(!rem){push=hasData(S)}
   else if(S.owner!==sess.uid){
@@ -330,39 +333,27 @@ async function sync(){
    if(!p.ok)throw new Error(errTxt(p))}
   ok=true;setStatus('Synced');
   if(changed&&canRender())render();
- }catch(e){if(sess)setStatus(navigator.onLine===false?'Offline. Will sync when you’re back online.':'Couldn’t sync: '+(e.message==='auth'?'please log in again':e.message))}
+ }catch(e){if(sess)setStatus(navigator.onLine===false?'Offline. Will sync when you’re back online.':'Couldn’t sync: '+(e.message==='auth'?'please log in again':/foreign key/.test(e.message)?'your account no longer exists on the server. Log out and sign in again.':e.message))}
  finally{syncing=false;if(again){again=false;setTimeout(sync,300)}}
  return ok}
-function syncbar(){return sess?'':'<a class="syncbar" href="#metrics">Log in to sync across your devices ›</a>'}
+function syncbar(){return sess?'':'<a class="syncbar" href="login.html">Log in to sync across your devices ›</a>'}
 function acctCard(){
  if(sess)return`<div class="card"><h2>Account</h2><p class="mut">Signed in as ${esc(sess.email||'')}. Your data syncs across your devices.</p><p class="mut" id="syncst">${esc(stText)}</p><div class="row"><button data-auth="sync">Sync now</button><button class="ghost warn" data-auth="logout">${outArm?'Tap again to log out':'Log out'}</button></div><p class="err" id="autherr"></p></div>`;
- return`<div class="card"><h2>Sync across devices</h2><p class="mut">Log in to keep your data in your account, so the Home Screen app, Safari and your other devices all show the same thing. Your data is private to your account.</p><label for="em">Email</label><input id="em" type="email" autocomplete="email" inputmode="email" autocapitalize="none"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" placeholder="At least 6 characters"><div class="row" style="margin-top:12px"><button class="pri" data-auth="login">Log in</button><button data-auth="signup">Create account</button></div><p class="err" id="autherr"></p></div>`}
+ return`<div class="card"><h2>Sync across devices</h2><p class="mut">You’re using this device only. Log in to keep your data in your account and see it on all your devices.</p><a class="lnk" href="login.html">Log in or create account</a></div>`}
 function autherr(t){const el=document.getElementById('autherr');if(el)el.textContent=t}
-async function doAuth(kind){
- const em=(document.getElementById('em').value||'').trim(),pw=document.getElementById('pw').value||'';
- if(!em||pw.length<6){autherr('Enter your email and a password of at least 6 characters.');return}
- autherr('Working…');
- try{
-  const r=kind==='signup'
-   ?await api('/auth/v1/signup',{method:'POST',body:JSON.stringify({email:em,password:pw})})
-   :await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:em,password:pw})});
-  if(!r.ok){autherr((r.j&&(r.j.msg||r.j.error_description||r.j.message))||'Something went wrong. Try again.');return}
-  if(!r.j||!r.j.access_token){autherr('Check your email to confirm your account, then log in.');return}
-  setSess(r.j);await sync();if(canRender()||true)render()
- }catch(e){autherr('Couldn’t reach the server. Check your connection and try again.')}}
 async function logout(){
  const ok=await sync();
- if(!ok){autherr('Couldn’t sync your latest changes, so you’re still signed in. Try again when you’re online.');outArm=false;return}
+ if(!ok&&!forceOut){forceOut=true;autherr('Couldn’t sync your latest changes. Tap Log out again to log out anyway. The data on this device is kept.');return}
  try{await api('/auth/v1/logout',{method:'POST'},sess.at)}catch(e){}
- S={metrics:[],log:{},ts:0};persist();outArm=false;dropSess();render()}
+ if(ok){S={metrics:[],log:{},ts:0};persist()}
+ outArm=false;forceOut=false;dropSess();try{localStorage.removeItem('checkin-guest')}catch(e){}location.replace('login.html')}
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-auth]');if(!b)return;
  const a=b.dataset.auth;
- if(a==='login'||a==='signup')doAuth(a);
- else if(a==='sync')sync();
+ if(a==='sync')sync();
  else if(a==='logout'){if(outArm)logout();else{outArm=true;render()}}
 });
-addEventListener('hashchange',()=>{outArm=false});
+addEventListener('hashchange',()=>{outArm=false;forceOut=false});
 document.addEventListener('visibilitychange',()=>{if(sess)sync()});
 addEventListener('online',()=>{if(sess)sync()});
 if(sess)sync();
