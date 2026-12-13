@@ -297,6 +297,7 @@ async function token(){
  if(r.ok&&r.j&&r.j.access_token){setSess(r.j);return sess.at}
  if(r.status>=400&&r.status<500){dropSess();if(canRender())render()}
  return null}
+const errTxt=r=>((r.j&&(r.j.message||r.j.msg||r.j.error_description))||'Request failed')+' ('+r.status+')';
 function setStatus(t){stText=t;const el=document.getElementById('syncst');if(el)el.textContent=t}
 function canRender(){const a=document.activeElement,t=a&&a.tagName;return !E&&!R&&t!=='INPUT'&&t!=='TEXTAREA'&&t!=='SELECT'}
 const hasData=o=>o.metrics.length>0||Object.keys(o.log||{}).length>0;
@@ -312,7 +313,7 @@ async function sync(){
  try{
   const tk=await token();if(!tk)throw new Error('auth');
   const g=await api('/rest/v1/user_data?select=data&user_id=eq.'+sess.uid,{},tk);
-  if(!g.ok)throw new Error('get '+g.status);
+  if(!g.ok)throw new Error(errTxt(g));
   const row=g.j&&g.j[0],rem=row&&row.data&&Array.isArray(row.data.metrics)?row.data:null;
   if(S.owner&&S.owner!==sess.uid){S={metrics:[],log:{},ts:0};changed=true}
   let push=false;
@@ -326,10 +327,10 @@ async function sync(){
   S.owner=sess.uid;persist();
   if(push){
    const p=await api('/rest/v1/user_data',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:sess.uid,data:S,updated_at:new Date().toISOString()})},tk);
-   if(!p.ok)throw new Error('put '+p.status)}
+   if(!p.ok)throw new Error(errTxt(p))}
   ok=true;setStatus('Synced');
   if(changed&&canRender())render();
- }catch(e){if(sess)setStatus(navigator.onLine===false?'Offline. Will sync when you’re back online.':'Couldn’t sync. Will retry.')}
+ }catch(e){if(sess)setStatus(navigator.onLine===false?'Offline. Will sync when you’re back online.':'Couldn’t sync: '+(e.message==='auth'?'please log in again':e.message))}
  finally{syncing=false;if(again){again=false;setTimeout(sync,300)}}
  return ok}
 function syncbar(){return sess?'':'<a class="syncbar" href="#metrics">Log in to sync across your devices ›</a>'}
