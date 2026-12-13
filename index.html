@@ -13,6 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>try{var t=localStorage.getItem("checkin-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <style>
 :root{--bg:#f4f5fa;--card:#fff;--text:#161a2b;--mut:#6b7186;--acc:#2f55e0;--accx:#e6ebfd;--bad:#c4572f;--line:#dfe2ee;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10121b;--card:#1a1d2b;--text:#eceefa;--mut:#9aa0ba;--acc:#7b97ff;--accx:#25305c;--bad:#f09a73;--line:#2b2f45;color-scheme:dark}}
@@ -94,7 +95,7 @@ details summary{cursor:pointer;padding:12px 0 2px}
 <div id="recap"></div>
 <div id="editor"></div>
 <nav id="nav">
-<a href="#today" data-v="today">Today</a><a href="#dashboard" data-v="dashboard">Dashboard</a><a href="#metrics" data-v="metrics">Metrics</a>
+<a href="#today" data-v="today">Today</a><a href="#dashboard" data-v="dashboard">Dashboard</a><a href="#metrics" data-v="metrics">Metrics</a><a href="#settings" data-v="settings">Settings</a>
 </nav>
 <script>
 let S={metrics:[],log:{}};
@@ -171,15 +172,19 @@ function vDash(){
 
 function vMetrics(){
  const list=S.metrics.map(m=>`<div class="card mrow" data-edit="${m.id}" role="button" tabindex="0"><div><h2>${esc(m.name)}</h2><div class="mut">${esc(goal(m))}</div></div><span class="mut">Edit ›</span></div>`).join('');
- const url=location.href.split('#')[0]+'#today';
- return`<h1>Metrics</h1><button class="pri" style="width:100%;padding:14px;font-size:17px;margin-bottom:14px" data-new="1">Add a metric</button>${list||'<p class="mut">Nothing here yet.</p>'}
- ${acctCard()}<div class="card"><h2>Weekly reminder</h2><p class="mut">In Shortcuts, create a Personal Automation for a time of day (say Monday 9:00), choose Open URLs, and paste this link. Then add this page to your Home Screen from Safari’s share menu.</p><input readonly value="${esc(url)}" onfocus="this.select()"></div>
- <div class="card"><h2>Backup</h2><p class="mut">Data lives in this browser only. Export it to keep a copy or move it to another device.</p><textarea id="bk" placeholder="Exported data appears here. Paste data here to import.">${esc(backup)}</textarea><div class="row" style="margin-top:8px"><button data-act="export">Export</button><button data-act="import">Import</button></div></div>`}
+ return`<h1>Metrics</h1><button class="pri" style="width:100%;padding:14px;font-size:17px;margin-bottom:14px" data-new="1">Add a metric</button>${list||'<p class="mut">Nothing here yet.</p>'}`}
+function curTheme(){try{return localStorage.getItem('checkin-theme')||'auto'}catch(e){return'auto'}}
+function vSettings(){
+ const th=curTheme(),url=location.href.split('#')[0].replace(/[^\/]*$/,'')+'index.html#today';
+ return`<h1>Settings</h1>${acctCard()}
+ <div class="card"><h2>Appearance</h2><div class="seg" style="margin-top:10px">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button data-th="${v}" class="${th===v?'on':''}">${l}</button>`).join('')}</div></div>
+ <div class="card"><h2>Reminder</h2><p class="mut">In Shortcuts, create a Personal Automation for a time of day (say Monday 9:00), add an <b>Open App</b> action and choose Check-in. If it isn’t listed, use <b>Open URLs</b> with the link below instead, though that opens in Safari.</p><input readonly value="${esc(url)}" onfocus="this.select()"></div>
+ <div class="card"><h2>Backup</h2><p class="mut">Your data is also saved to your account when you’re logged in. Export it to keep your own copy or move it somewhere else.</p><textarea id="bk" placeholder="Exported data appears here. Paste data here to import.">${esc(backup)}</textarea><div class="row" style="margin-top:8px"><button data-act="export">Export</button><button data-act="import">Import</button></div></div>`}
 
 function render(){
- const h=location.hash.slice(1),v=['today','dashboard','metrics'].includes(h)?h:'today';
+ const h=location.hash.slice(1),v=['today','dashboard','metrics','settings'].includes(h)?h:'today';
  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('cur',a.dataset.v===v));
- const y=scrollY;$app.innerHTML=({today:vToday,dashboard:vDash,metrics:vMetrics})[v]();scrollTo(0,y)}
+ const y=scrollY;$app.innerHTML=({today:vToday,dashboard:vDash,metrics:vMetrics,settings:vSettings})[v]();scrollTo(0,y)}
 const $app=document.getElementById('app');
 addEventListener('hashchange',()=>{armed=null;render();scrollTo(0,0)});
 
@@ -356,6 +361,12 @@ document.addEventListener('click',e=>{
 addEventListener('hashchange',()=>{outArm=false;forceOut=false});
 document.addEventListener('visibilitychange',()=>{if(sess)sync()});
 addEventListener('online',()=>{if(sess)sync()});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-th]');if(!b)return;
+ const v=b.dataset.th;
+ try{if(v==='auto')localStorage.removeItem('checkin-theme');else localStorage.setItem('checkin-theme',v)}catch(x){}
+ if(v==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',v);
+ render()});
 if(sess)sync();
 render();
 </script>
