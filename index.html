@@ -85,6 +85,7 @@ details summary{cursor:pointer;padding:12px 0 2px}
 .edc{max-width:560px;margin:0 auto}
 .edh{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
 @media (prefers-reduced-motion:reduce){#editor .ed{animation:none}}
+.syncbar{display:block;margin:-6px 0 12px;font-size:13px;color:var(--acc);text-decoration:none}
 </style>
 </head>
 <body>
@@ -97,7 +98,8 @@ details summary{cursor:pointer;padding:12px 0 2px}
 <script>
 let S={metrics:[],log:{}};
 try{const r=localStorage.getItem('checkin-v1');if(r){const o=JSON.parse(r);if(o&&o.metrics&&o.log)S=o}}catch(e){}
-const save=()=>{try{localStorage.setItem('checkin-v1',JSON.stringify(S))}catch(e){}};
+const persist=()=>{try{localStorage.setItem('checkin-v1',JSON.stringify(S))}catch(e){}};
+const save=()=>{S.ts=Date.now();persist();schedSync()};
 const pad=n=>String(n).padStart(2,'0');
 const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
@@ -128,7 +130,7 @@ const goal=m=>{if(m.avoid&&m.type==='yesno'&&m.target===0)return'Avoid completel
 function empty(){return`<div class="card empty"><h2>No metrics yet</h2><p class="mut">Add your own on the Metrics tab, or start with three examples you can change later.</p><button class="pri" data-act="seed">Add examples</button></div>`}
 
 function vToday(){
- if(!S.metrics.length)return'<h1>Today</h1>'+empty();
+ if(!S.metrics.length)return'<h1>Today</h1>'+syncbar()+empty();
  const d=pd(day),isToday=day===ds(new Date());
  const head=`<div class="row sp" style="margin-bottom:12px"><button class="ghost" data-act="prev">‹ Prev</button><div style="text-align:center"><b>${isToday?'Today':d.toLocaleDateString('en-GB',{weekday:'long'})}</b><div class="mut">${d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}</div></div><button class="ghost" data-act="next" ${isToday?'disabled style="opacity:.3"':''}>Next ›</button></div>`;
  const items=S.metrics.map(m=>{
@@ -138,7 +140,7 @@ function vToday(){
    ?`<button class="${v===true?'on':''}" data-yn="${m.id}">${m.avoid?(v===true?'Slipped':'I did this'):(v===true?'Done ✓':'Mark done')}</button>`
    :`<div class="row" style="gap:6px"><input type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="${v??''}" data-num="${m.id}"><span class="mut">${esc(m.unit||'')}</span></div>`;
   return`<div class="card"><div class="row sp"><div><h2>${esc(m.name)}</h2><div class="mut">${m.avoid?fmt(cur)+' (max '+fmt(m.target)+')':fmt(cur)+' of '+fmt(m.target)}${m.unit&&m.type!=='yesno'?' '+esc(m.unit):''} this ${m.period}${m.type==='number'&&m.agg==='avg'?' (avg)':''}</div></div>${ctl}</div><div class="bar"><i style="width:${pct}%${m.avoid&&cur>m.target?';background:var(--bad)':''}"></i></div></div>`}).join('');
- return'<h1>Check-in</h1><button class="pri" style="width:100%;padding:14px;font-size:17px;margin-bottom:14px" data-act="recap">Start daily recap</button>'+head+items}
+ return'<h1>Check-in</h1>'+syncbar()+'<button class="pri" style="width:100%;padding:14px;font-size:17px;margin-bottom:14px" data-act="recap">Start daily recap</button>'+head+items}
 
 function chart(m,rows){
  const W=320,H=100,bw=28,gap=(W-8*bw)/9,base=H-16,top=6;
@@ -170,7 +172,7 @@ function vMetrics(){
  const list=S.metrics.map(m=>`<div class="card mrow" data-edit="${m.id}" role="button" tabindex="0"><div><h2>${esc(m.name)}</h2><div class="mut">${esc(goal(m))}</div></div><span class="mut">Edit ›</span></div>`).join('');
  const url=location.href.split('#')[0]+'#today';
  return`<h1>Metrics</h1><button class="pri" style="width:100%;padding:14px;font-size:17px;margin-bottom:14px" data-new="1">Add a metric</button>${list||'<p class="mut">Nothing here yet.</p>'}
- <div class="card"><h2>Weekly reminder</h2><p class="mut">In Shortcuts, create a Personal Automation for a time of day (say Monday 9:00), choose Open URLs, and paste this link. Then add this page to your Home Screen from Safari’s share menu.</p><input readonly value="${esc(url)}" onfocus="this.select()"></div>
+ ${acctCard()}<div class="card"><h2>Weekly reminder</h2><p class="mut">In Shortcuts, create a Personal Automation for a time of day (say Monday 9:00), choose Open URLs, and paste this link. Then add this page to your Home Screen from Safari’s share menu.</p><input readonly value="${esc(url)}" onfocus="this.select()"></div>
  <div class="card"><h2>Backup</h2><p class="mut">Data lives in this browser only. Export it to keep a copy or move it to another device.</p><textarea id="bk" placeholder="Exported data appears here. Paste data here to import.">${esc(backup)}</textarea><div class="row" style="margin-top:8px"><button data-act="export">Export</button><button data-act="import">Import</button></div></div>`}
 
 function render(){
@@ -189,7 +191,7 @@ document.addEventListener('click',e=>{
  else if(act==='prev'||act==='next'){const d=pd(day);d.setDate(d.getDate()+(act==='prev'?-1:1));if(ds(d)<=ds(new Date())){day=ds(d);render()}}
  else if(act==='seed'){S.metrics.push({id:uid(),name:'Gym',type:'yesno',period:'week',target:3,unit:'',agg:'sum'},{id:uid(),name:'Read 10 pages',type:'count',period:'day',target:10,unit:'pages',agg:'sum'},{id:uid(),name:'Water',type:'number',period:'week',target:2,unit:'L',agg:'avg'});save();render()}
  else if(act==='export'){backup=JSON.stringify(S);render();const b=document.getElementById('bk');b.focus();b.select()}
- else if(act==='import'){try{const o=JSON.parse(document.getElementById('bk').value);if(o&&Array.isArray(o.metrics)&&o.log){S=o;backup='';save();render()}else throw 0}catch(x){document.getElementById('bk').value='That doesn’t look like exported data.'}}
+ else if(act==='import'){try{const o=JSON.parse(document.getElementById('bk').value);if(o&&Array.isArray(o.metrics)&&o.log){if(sess)o.owner=sess.uid;else delete o.owner;S=o;backup='';save();render()}else throw 0}catch(x){document.getElementById('bk').value='That doesn’t look like exported data.'}}
 });
 document.addEventListener('change',e=>{
  const t=e.target;
@@ -277,6 +279,92 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.ef;if(f&&E)E.d[f]=e.target.value});
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.edit){e.preventDefault();edOpen(e.target.dataset.edit)}});
+const SB='https://snxaoxgnurdxbfhmcdhc.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNueGFveGdudXJkeGJmaG1jZGhjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNzY1NjQsImV4cCI6MjExMjc1MjU2NH0.XJmuHevumsnpI2zRfU-vJiKISzm0fYHu8_Cc-Ou69Jc';
+let sess=null,stText='',outArm=false,syncing=false,again=false,stTimer=null;
+try{const r=localStorage.getItem('checkin-sess');if(r)sess=JSON.parse(r)}catch(e){}
+async function api(path,opt,tok){
+ const h=Object.assign({apikey:KEY,'Content-Type':'application/json',Authorization:'Bearer '+(tok||KEY)},(opt&&opt.headers)||{});
+ const r=await fetch(SB+path,Object.assign({},opt,{headers:h}));let j=null;try{j=await r.json()}catch(e){}
+ return{ok:r.ok,status:r.status,j}}
+function setSess(j){
+ sess={at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,uid:(j.user&&j.user.id)||(sess&&sess.uid),email:(j.user&&j.user.email)||(sess&&sess.email)};
+ try{localStorage.setItem('checkin-sess',JSON.stringify(sess))}catch(e){}}
+function dropSess(){sess=null;try{localStorage.removeItem('checkin-sess')}catch(e){}setStatus('')}
+async function token(){
+ if(!sess)return null;
+ if(sess.exp-Date.now()>60000)return sess.at;
+ const r=await api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:sess.rt})});
+ if(r.ok&&r.j&&r.j.access_token){setSess(r.j);return sess.at}
+ if(r.status>=400&&r.status<500){dropSess();if(canRender())render()}
+ return null}
+function setStatus(t){stText=t;const el=document.getElementById('syncst');if(el)el.textContent=t}
+function canRender(){const a=document.activeElement,t=a&&a.tagName;return !E&&!R&&t!=='INPUT'&&t!=='TEXTAREA'&&t!=='SELECT'}
+const hasData=o=>o.metrics.length>0||Object.keys(o.log||{}).length>0;
+function merge(a,b){
+ const ids=new Set(a.metrics.map(m=>m.id)),metrics=a.metrics.concat(b.metrics.filter(m=>!ids.has(m.id))),log={};
+ new Set(Object.keys(a.log||{}).concat(Object.keys(b.log||{}))).forEach(k=>{log[k]=Object.assign({},(a.log||{})[k],(b.log||{})[k])});
+ return{metrics,log}}
+function schedSync(){if(!sess)return;clearTimeout(stTimer);stTimer=setTimeout(sync,800)}
+async function sync(){
+ if(!sess)return true;
+ if(syncing){again=true;return false}
+ syncing=true;setStatus('Syncing…');let ok=false,changed=false;
+ try{
+  const tk=await token();if(!tk)throw new Error('auth');
+  const g=await api('/rest/v1/user_data?select=data&user_id=eq.'+sess.uid,{},tk);
+  if(!g.ok)throw new Error('get '+g.status);
+  const row=g.j&&g.j[0],rem=row&&row.data&&Array.isArray(row.data.metrics)?row.data:null;
+  if(S.owner&&S.owner!==sess.uid){S={metrics:[],log:{},ts:0};changed=true}
+  let push=false;
+  if(!rem){push=hasData(S)}
+  else if(S.owner!==sess.uid){
+   if(hasData(S)){const m=merge(rem,S);S=Object.assign({},rem,m,{ts:Date.now()});push=true}
+   else S=Object.assign({metrics:[],log:{}},rem);
+   changed=true}
+  else if((rem.ts||0)>(S.ts||0)){S=Object.assign({metrics:[],log:{}},rem);changed=true}
+  else if((S.ts||0)>(rem.ts||0))push=true;
+  S.owner=sess.uid;persist();
+  if(push){
+   const p=await api('/rest/v1/user_data',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:sess.uid,data:S,updated_at:new Date().toISOString()})},tk);
+   if(!p.ok)throw new Error('put '+p.status)}
+  ok=true;setStatus('Synced');
+  if(changed&&canRender())render();
+ }catch(e){if(sess)setStatus(navigator.onLine===false?'Offline. Will sync when you’re back online.':'Couldn’t sync. Will retry.')}
+ finally{syncing=false;if(again){again=false;setTimeout(sync,300)}}
+ return ok}
+function syncbar(){return sess?'':'<a class="syncbar" href="#metrics">Log in to sync across your devices ›</a>'}
+function acctCard(){
+ if(sess)return`<div class="card"><h2>Account</h2><p class="mut">Signed in as ${esc(sess.email||'')}. Your data syncs across your devices.</p><p class="mut" id="syncst">${esc(stText)}</p><div class="row"><button data-auth="sync">Sync now</button><button class="ghost warn" data-auth="logout">${outArm?'Tap again to log out':'Log out'}</button></div><p class="err" id="autherr"></p></div>`;
+ return`<div class="card"><h2>Sync across devices</h2><p class="mut">Log in to keep your data in your account, so the Home Screen app, Safari and your other devices all show the same thing. Your data is private to your account.</p><label for="em">Email</label><input id="em" type="email" autocomplete="email" inputmode="email" autocapitalize="none"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" placeholder="At least 6 characters"><div class="row" style="margin-top:12px"><button class="pri" data-auth="login">Log in</button><button data-auth="signup">Create account</button></div><p class="err" id="autherr"></p></div>`}
+function autherr(t){const el=document.getElementById('autherr');if(el)el.textContent=t}
+async function doAuth(kind){
+ const em=(document.getElementById('em').value||'').trim(),pw=document.getElementById('pw').value||'';
+ if(!em||pw.length<6){autherr('Enter your email and a password of at least 6 characters.');return}
+ autherr('Working…');
+ try{
+  const r=kind==='signup'
+   ?await api('/auth/v1/signup',{method:'POST',body:JSON.stringify({email:em,password:pw})})
+   :await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:em,password:pw})});
+  if(!r.ok){autherr((r.j&&(r.j.msg||r.j.error_description||r.j.message))||'Something went wrong. Try again.');return}
+  if(!r.j||!r.j.access_token){autherr('Check your email to confirm your account, then log in.');return}
+  setSess(r.j);await sync();if(canRender()||true)render()
+ }catch(e){autherr('Couldn’t reach the server. Check your connection and try again.')}}
+async function logout(){
+ const ok=await sync();
+ if(!ok){autherr('Couldn’t sync your latest changes, so you’re still signed in. Try again when you’re online.');outArm=false;return}
+ try{await api('/auth/v1/logout',{method:'POST'},sess.at)}catch(e){}
+ S={metrics:[],log:{},ts:0};persist();outArm=false;dropSess();render()}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-auth]');if(!b)return;
+ const a=b.dataset.auth;
+ if(a==='login'||a==='signup')doAuth(a);
+ else if(a==='sync')sync();
+ else if(a==='logout'){if(outArm)logout();else{outArm=true;render()}}
+});
+addEventListener('hashchange',()=>{outArm=false});
+document.addEventListener('visibilitychange',()=>{if(sess)sync()});
+addEventListener('online',()=>{if(sess)sync()});
+if(sess)sync();
 render();
 </script>
 </body>
