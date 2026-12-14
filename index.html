@@ -93,17 +93,13 @@ details summary{cursor:pointer;padding:12px 0 2px}
 .lnk{display:inline-block;border-radius:12px;padding:10px 14px;background:var(--acc);color:var(--bg);font-weight:600;text-decoration:none}
 .lvh{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:16px 2px 8px}
 nav a{font-size:13px;padding:10px 2px}
-details.fr summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer}
-details.fr summary::-webkit-details-marker{display:none}
-.fr .rank{width:22px;color:var(--mut);font-weight:700}.fr .fn{flex:1;font-weight:600}
-.fm{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
 :root{--spring:cubic-bezier(.2,.9,.25,1.12);--ease:cubic-bezier(.22,.8,.2,1)}
 .seg{position:relative}
 .seg .pill{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px - 3px*(var(--n) - 1))/var(--n));border-radius:9px;background:var(--acc);transform:translateX(calc(var(--i)*(100% + 3px)));transition:transform .5s var(--spring);pointer-events:none}
 .seg.p button{position:relative;z-index:1;transition:color .25s,transform .12s}
 .seg.p button.on{background:none;color:var(--bg)}
 nav{--i:0}
-nav::before{content:"";position:absolute;left:8px;top:6px;height:calc(100% - 14px - env(safe-area-inset-bottom,0px));width:calc((100% - 16px)/5);border-radius:12px;background:var(--accx);transform:translateX(calc(var(--i)*100%));transition:transform .55s var(--spring)}
+nav::before{content:"";position:absolute;left:8px;top:6px;height:calc(100% - 14px - env(safe-area-inset-bottom,0px));width:calc((100% - 16px)/4);border-radius:12px;background:var(--accx);transform:translateX(calc(var(--i)*100%));transition:transform .55s var(--spring)}
 nav a{position:relative;transition:color .25s}
 nav a.cur{background:none}
 #app.sl-r>*{animation:slR .42s var(--ease) both}
@@ -138,8 +134,9 @@ button.tpl{display:flex;justify-content:space-between;align-items:center;gap:10p
 <div id="recap"></div>
 <div id="editor"></div>
 <nav id="nav">
-<a href="#today" data-v="today">Today</a><a href="#dashboard" data-v="dashboard">Dashboard</a><a href="#metrics" data-v="metrics">Metrics</a><a href="#friends" data-v="friends">Friends</a><a href="#settings" data-v="settings">Settings</a>
+<a href="#today" data-v="today">Today</a><a href="#dashboard" data-v="dashboard">Dashboard</a><a href="#metrics" data-v="metrics">Metrics</a><a href="#settings" data-v="settings">Settings</a>
 </nav>
+<script src="quotes.js"></script>
 <script>
 let S={metrics:[],log:{}};
 try{const r=localStorage.getItem('checkin-v1');if(r){const o=JSON.parse(r);if(o&&o.metrics&&o.log)S=o}}catch(e){}
@@ -227,7 +224,7 @@ function vDash(){
  return`<h1>Dashboard</h1><div class="card row sp"><div><h2>Overall hit rate</h2><div class="mut">Completed periods, last 8 per metric</div></div><b style="font-size:28px">${tot?Math.round(hits/tot*100)+'%':'–'}</b></div>`+cards+`<p class="mut">Solid bars hit the goal (for “avoid” metrics, that means staying within the limit), faded bars missed it, and the outlined bar is the period in progress.</p>`}
 
 function vMetrics(){
- let lastL='';const list=ordered().map(m=>{let h='';if(lvl(m)!==lastL){lastL=lvl(m);h=`<div class="lvh">${LVN[lastL]}</div>`}return h+`<div class="card mrow" data-edit="${m.id}" role="button" tabindex="0"><div><h2>${esc(m.name)}</h2><div class="mut">${esc(goal(m))}${m.share?' · shared':''}</div></div><span class="mut">Edit ›</span></div>`}).join('');
+ let lastL='';const list=ordered().map(m=>{let h='';if(lvl(m)!==lastL){lastL=lvl(m);h=`<div class="lvh">${LVN[lastL]}</div>`}return h+`<div class="card mrow" data-edit="${m.id}" role="button" tabindex="0"><div><h2>${esc(m.name)}</h2><div class="mut">${esc(goal(m))}</div></div><span class="mut">Edit ›</span></div>`}).join('');
  return`<h1>Metrics</h1><button class="pri" style="width:100%;padding:14px;font-size:17px;margin-bottom:14px" data-new="1">Add a metric</button>${list||'<p class="mut">Nothing here yet.</p>'}`}
 function curMotion(){try{return localStorage.getItem('checkin-motion')||'auto'}catch(e){return'auto'}}
 function curTheme(){try{return localStorage.getItem('checkin-theme')||'auto'}catch(e){return'auto'}}
@@ -239,11 +236,11 @@ function vSettings(){
  <div class="card"><h2>Backup</h2><p class="mut">Your data is also saved to your account when you’re logged in. Export it to keep your own copy or move it somewhere else.</p><textarea id="bk" placeholder="Exported data appears here. Paste data here to import.">${esc(backup)}</textarea><div class="row" style="margin-top:8px"><button data-act="export">Export</button><button data-act="import">Import</button><button data-act="csv">CSV</button></div></div>${sess?dangerCard():''}`}
 
 function render(){
- const h=location.hash.slice(1),v=['today','dashboard','metrics','friends','settings'].includes(h)?h:'today';
+ const h=location.hash.slice(1),v=['today','dashboard','metrics','settings'].includes(h)?h:'today';
  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('cur',a.dataset.v===v));
- const ORD=['today','dashboard','metrics','friends','settings'],vi=ORD.indexOf(v);
+ const ORD=['today','dashboard','metrics','settings'],vi=ORD.indexOf(v);
  document.getElementById('nav').style.setProperty('--i',vi);
- const y=scrollY,html=({today:vToday,dashboard:vDash,metrics:vMetrics,friends:vFriends,settings:vSettings})[v]();
+ const y=scrollY,html=({today:vToday,dashboard:vDash,metrics:vMetrics,settings:vSettings})[v]();
  if(lastV===v&&$app.firstChild)morph($app,html);else $app.innerHTML=html;
  scrollTo(0,y);
  if(lastV!==null&&lastV!==v){$app.className=vi>ORD.indexOf(lastV)?'sl-r':'sl-l';clearTimeout(slT);slT=setTimeout(()=>{$app.className=''},480)}
@@ -268,7 +265,9 @@ document.addEventListener('change',e=>{
  if(t.dataset.num){const L=S.log[t.dataset.num]=S.log[t.dataset.num]||{};if(t.value==='')delete L[day];else L[day]=Math.max(0,parseFloat(t.value)||0);save();render()}
 });
 let R=null;
-const QUOTES=['Small steps, repeated, beat big leaps, forgotten.','You don’t have to be perfect. You just have to show up again tomorrow.','Consistency is quiet, and it adds up loudly.','Today’s effort is tomorrow’s baseline.','Progress counts even when it feels boring.','One good day isn’t a habit, but it’s how every habit starts.','Show up for the version of you that’s watching from next month.','Missed a target? Reset, don’t restart.','The streak is nice. The person you’re becoming is better.','Do the next small thing.'];
+const QUOTE_FALLBACK=['Small steps, repeated, beat big leaps, forgotten.','You don’t have to be perfect. You just have to show up again tomorrow.','Consistency is quiet, and it adds up loudly.','Today’s effort is tomorrow’s baseline.','Progress counts even when it feels boring.','One good day isn’t a habit, but it’s how every habit starts.','Show up for the version of you that’s watching from next month.','Missed a target? Reset, don’t restart.','The streak is nice. The person you’re becoming is better.','Do the next small thing.'];
+const QUOTES=(window.CHECKIN_QUOTES&&window.CHECKIN_QUOTES.length)?window.CHECKIN_QUOTES:QUOTE_FALLBACK;
+const WRAPS=(window.CHECKIN_WRAPS&&window.CHECKIN_WRAPS.length)?window.CHECKIN_WRAPS:['That’s a wrap'];
 function recapHTML(){
  const ms=rlist(),n=ms.length,i=R.i,hue=(i*53+225)%360,d=pd(day);
  const bars=ms.concat([0]).map((_,k)=>`<i class="${k<=i?'f':''}"></i>`).join('');
@@ -282,8 +281,8 @@ function recapHTML(){
   const rows=ms.map(m=>{const v=(S.log[m.id]||{})[day],cur=pval(m,pstart(d,m.period)),met=hit(m,cur);
    const shown=m.type==='yesno'?(m.avoid?(v===true?'Slipped':'Avoided ✓'):(v===true?'Done ✓':'Skipped')):(v===undefined?'–':fmt(v)+(m.unit?' '+esc(m.unit):''));
    return`<div class="rr"><span>${esc(m.name)}</span><b>${shown}</b><small>${m.avoid?(met?'Within your limit this '+m.period:fmt(cur)+' vs a max of '+fmt(m.target)+' this '+m.period):met?'Target met this '+m.period:fmt(cur)+' of '+fmt(m.target)+' this '+m.period}</small></div>`}).join('');
-  const q=QUOTES[Math.floor(d.getTime()/864e5)%QUOTES.length];
-  body=`<div class="rs"><div class="rk">${d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}</div><h2 class="rt">That’s a wrap</h2><div class="rl">${rows}</div><p class="rq">“${q}”</p><button class="rnext" data-r="done">Finish</button></div>`}
+  const q=QUOTES[(Math.floor(d.getTime()/864e5)*37)%QUOTES.length];
+  body=`<div class="rs"><div class="rk">${d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}</div><h2 class="rt">${WRAPS[(Math.floor(d.getTime()/864e5)*11+3)%WRAPS.length]}</h2><div class="rl">${rows}</div><p class="rq">“${q}”</p><button class="rnext" data-r="done">Finish</button></div>`}
  return`<div class="rc" style="--rc:hsl(${hue} 62% 34%)"><div class="rp">${bars}</div><div class="rh"><button data-r="back" ${i===0?'style="visibility:hidden"':''}>‹ Back</button><button data-r="x" aria-label="Close recap">✕</button></div>${body}</div>`}
 function rrender(){
  document.getElementById('recap').innerHTML=R?recapHTML():'';
@@ -306,7 +305,7 @@ let E=null;
 function edOpen(id,pre){
  const m=id&&S.metrics.find(x=>x.id===id);
  Object.keys(SEGPREV).forEach(k=>{if(k.indexOf('ed-')===0)delete SEGPREV[k]});
- E={id:m?m.id:null,err:'',armed:0,first:1,te:false,bump:'',d:m?{name:m.name,type:m.type,avoid:!!m.avoid,target:String(m.target),period:m.period,unit:m.unit||'',agg:m.type==='number'?(m.agg||'avg'):'avg',max:m.max?String(m.max):'',level:lvl(m),days:(m.days||[]).slice(),share:!!m.share}:(pre?{name:pre.n,type:pre.type,avoid:!!pre.avoid,target:String(pre.target),period:pre.period,unit:pre.unit||'',agg:pre.agg||'avg',max:'',level:pre.level||'medium',days:[],share:false}:{name:'',type:'yesno',avoid:false,target:'3',period:'week',unit:'',agg:'avg',max:'',level:'medium',days:[],share:false})};
+ E={id:m?m.id:null,err:'',armed:0,first:1,te:false,bump:'',d:m?{name:m.name,type:m.type,avoid:!!m.avoid,target:String(m.target),period:m.period,unit:m.unit||'',agg:m.type==='number'?(m.agg||'avg'):'avg',max:m.max?String(m.max):'',level:lvl(m),days:(m.days||[]).slice()}:(pre?{name:pre.n,type:pre.type,avoid:!!pre.avoid,target:String(pre.target),period:pre.period,unit:pre.unit||'',agg:pre.agg||'avg',max:'',level:pre.level||'medium',days:[]}:{name:'',type:'yesno',avoid:false,target:'3',period:'week',unit:'',agg:'avg',max:'',level:'medium',days:[]})};
  edRender()}
 function edHTML(){
  const d=E.d,yn=d.type==='yesno';
@@ -326,7 +325,6 @@ function edHTML(){
  ${blk('more',yn?'':`<details><summary class="mut">More options</summary><label>Recap slider maximum</label><input data-ef="max" type="text" inputmode="decimal" value="${esc(d.max)}" placeholder="Automatic"></details>`)}
  <label>Difficulty</label>${seg('level',[['easy','Easy'],['medium','Intermediate'],['hard','Hard']])}<p class="mut" style="margin:6px 0 0">The daily recap goes from easiest to hardest.</p>
  <label>Days</label><div class="seg">${DW.map(x=>`<button data-dy="${x}" class="${(E.flip===x?!d.days.includes(x):d.days.includes(x))?'on':''}">${DN[x][0]}</button>`).join('')}</div><p class="mut" style="margin:6px 0 0">Leave all off for every day. Metrics only show up in the recap on their days.</p>
- <label>Friends</label>${seg('share',[['false','Private'],['true','Share with friends']])}<p class="mut" style="margin:6px 0 0">Friends see this metric’s name, streak and hit rate, never your daily logs.</p>
  ${E.err?`<p class="err">${esc(E.err)}</p>`:''}
  ${E.id?`<p style="margin-top:22px"><button class="ghost warn" data-ed="del">${E.armed?'Tap again to delete':'Delete metric'}</button></p>`:''}</div></div>`}
 function edRender(){
@@ -345,7 +343,7 @@ function edSave(){
  const d=E.d,name=d.name.trim(),g=parseFloat(d.target),av=d.avoid;
  if(!name){E.err='Give it a name.';edRender();return}
  if(!(av?g>=0:g>0)){E.err=av?'Enter 0 or more.':'Enter a target above 0.';edRender();return}
- const yn=d.type==='yesno',o={name,type:d.type,period:d.period,target:g,unit:yn?'':d.unit.trim(),agg:d.type==='number'?d.agg:'sum',max:yn?0:(parseFloat(d.max)||0),avoid:av,level:d.level,days:d.days.length<7?d.days.slice():[],share:d.share===true||d.share==='true'};
+ const yn=d.type==='yesno',o={name,type:d.type,period:d.period,target:g,unit:yn?'':d.unit.trim(),agg:d.type==='number'?d.agg:'sum',max:yn?0:(parseFloat(d.max)||0),avoid:av,level:d.level,days:d.days.length<7?d.days.slice():[]};
  if(E.id)Object.assign(S.metrics.find(m=>m.id===E.id),o);else S.metrics.push(Object.assign({id:uid()},o));
  save();edClose();render()}
 document.addEventListener('click',e=>{
@@ -414,7 +412,7 @@ async function sync(){
   if(push){
    const p=await api('/rest/v1/user_data',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:sess.uid,data:S,updated_at:new Date().toISOString()})},tk);
    if(!p.ok)throw new Error(errTxt(p))}
-  ok=true;setStatus('Synced');(profDone?Promise.resolve(true):ensureProfile()).then(o=>{profDone=o;return publishStats()}).catch(()=>{});
+  ok=true;setStatus('Synced');
   if(changed&&canRender())render();
  }catch(e){if(sess)setStatus(navigator.onLine===false?'Offline. Will sync when you’re back online.':'Couldn’t sync: '+(e.message==='auth'?'please log in again':/foreign key/.test(e.message)?'your account no longer exists on the server. Log out and sign in again.':e.message))}
  finally{syncing=false;if(again){again=false;setTimeout(sync,300)}}
@@ -436,65 +434,11 @@ document.addEventListener('click',e=>{
  if(a==='sync')sync();
  else if(a==='logout'){if(outArm)logout();else{outArm=true;render()}}
 });
-addEventListener('hashchange',()=>{outArm=false;forceOut=false;FR.fresh=0;FR.msg=''});
+addEventListener('hashchange',()=>{outArm=false;forceOut=false});
 document.addEventListener('visibilitychange',()=>{if(sess)sync()});
 addEventListener('online',()=>{if(sess)sync()});
 
-let FR={loaded:false,loading:false,fresh:0,err:'',me:null,friends:[],inc:[],out:[],stats:{},msg:'',armed:null},profDone=false,lastPub='';
-const friendsErr=r=>(r.status===404||(r.j&&/permission denied|does not exist|schema cache/i.test(r.j.message||'')))?'Friends isn’t set up yet. Run the friends SQL in Supabase first.':errTxt(r);
 async function fapi(path,opt){const tk=await token();if(!tk)throw new Error('auth');return api(path,opt,tk)}
-async function ensureProfile(){
- if(!sess)return false;
- const r=await fapi('/rest/v1/profiles',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify({user_id:sess.uid,display_name:(sess.email||'Me').split('@')[0].slice(0,24)})});
- return r.ok}
-function myShare(){
- let w=0,wm=0,best=0;
- const m=S.metrics.filter(x=>x.share).map(x=>{const t=mstats(x),wt=LV.indexOf(lvl(x))+1;w+=wt*t.done.length;wm+=wt*t.met;best=Math.max(best,t.streak);return{n:x.name,l:lvl(x),hr:Math.round(t.met/(t.done.length||1)*100),st:t.streak,p:x.period}});
- return{hit:w?Math.round(wm/w*100):null,best,m}}
-async function publishStats(){
- if(!sess)return;const d=myShare(),j=JSON.stringify(d);if(j===lastPub)return;
- const r=await fapi('/rest/v1/shared_stats',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:sess.uid,data:d,updated_at:new Date().toISOString()})});
- if(r.ok)lastPub=j}
-async function loadFriends(force){
- if(!sess||FR.loading)return;FR.loading=true;
- try{
-  await ensureProfile();await publishStats();
-  const[p,f,pr,st]=await Promise.all([fapi('/rest/v1/profiles?select=display_name,friend_code&user_id=eq.'+sess.uid),fapi('/rest/v1/friendships?select=id,requester,addressee,status'),fapi('/rest/v1/profiles?select=user_id,display_name'),fapi('/rest/v1/shared_stats?select=user_id,data')]);
-  const bad=[p,f,pr,st].find(r=>!r.ok);if(bad)throw new Error(friendsErr(bad));
-  FR.me=p.j[0]||null;const nm={};pr.j.forEach(x=>{nm[x.user_id]=x.display_name});
-  FR.stats={};st.j.forEach(x=>{FR.stats[x.user_id]=x.data});
-  const o=x=>x.requester===sess.uid?x.addressee:x.requester;
-  FR.friends=f.j.filter(x=>x.status==='accepted').map(x=>({id:x.id,uid:o(x),name:nm[o(x)]||'Friend'}));
-  FR.inc=f.j.filter(x=>x.status==='pending'&&x.addressee===sess.uid).map(x=>({id:x.id,name:nm[x.requester]||'Someone'}));
-  FR.out=f.j.filter(x=>x.status==='pending'&&x.requester===sess.uid).map(x=>({id:x.id,name:nm[x.addressee]||'Someone'}));
-  FR.err='';
- }catch(e){FR.err=e.message==='auth'?'Please log in again.':e.message}
- finally{FR.loading=false;FR.loaded=true}
- if(location.hash==='#friends'&&(force||canRender()))render()}
-function vFriends(){
- if(!sess)return'<h1>Friends</h1><div class="card"><p class="mut" style="margin-top:0">Log in to add friends and compare streaks.</p><a class="lnk" href="login.html">Log in</a></div>';
- if(!FR.fresh&&!FR.loading){FR.fresh=1;setTimeout(()=>loadFriends(true),0)}
- if(FR.err)return`<h1>Friends</h1><div class="card"><p class="err" style="margin:0">${esc(FR.err)}</p><p><button data-fr="reload">Try again</button></p></div>`;
- if(!FR.loaded)return'<h1>Friends</h1><p class="mut">Loading…</p>';
- const rows=[Object.assign({name:'You',me:1},myShare())].concat(FR.friends.map(f=>Object.assign({name:f.name,id:f.id},{hit:null,best:0,m:[]},FR.stats[f.uid]||{})));
- rows.sort((a,b)=>(b.hit==null?-1:b.hit)-(a.hit==null?-1:a.hit)||b.best-a.best);
- const board=rows.map((r,i)=>`<details class="card fr"><summary><span class="rank">${i+1}</span><span class="fn">${esc(r.name)}</span><b>${r.hit==null?'–':r.hit+'%'}</b></summary><div class="mut" style="margin:10px 0 4px">${r.m.length?`Best streak ${r.best} · ${r.m.length} shared metric${r.m.length>1?'s':''}`:(r.me?'Share a metric (in its editor) to join the board.':'Nothing shared yet.')}</div>${r.m.map(x=>`<div class="fm"><span>${esc(x.n)} <span class="mut">· ${LVN[x.l]||''}</span></span><span class="mut">${x.hr}% · ${x.st} streak</span></div>`).join('')}${r.me?'':`<p style="margin:8px 0 0"><button class="ghost warn" data-fr="del" data-id="${r.id}">${FR.armed==r.id?'Tap again to remove':'Remove friend'}</button></p>`}</details>`).join('');
- const inc=FR.inc.map(x=>`<div class="card row sp"><span><b>${esc(x.name)}</b> wants to be friends</span><span class="row"><button data-fr="acc" data-id="${x.id}">Accept</button><button class="ghost" data-fr="dec" data-id="${x.id}">Decline</button></span></div>`).join('');
- const out=FR.out.map(x=>`<div class="card row sp"><span class="mut">Waiting for ${esc(x.name)}</span><button class="ghost" data-fr="cancel" data-id="${x.id}">Cancel</button></div>`).join('');
- return`<h1>Friends</h1>${inc}<div class="lvh" style="margin-top:4px">Leaderboard</div>${board}<p class="mut" style="margin:-4px 2px 12px">Hit rate over each person’s last 8 completed periods, counting harder metrics for more.</p>${out}
- <div class="card"><h2>Add a friend</h2><label for="fcode">Their friend code</label><div class="row"><input id="fcode" autocapitalize="characters" autocomplete="off" placeholder="e.g. 9F3A1C07"><button class="pri" data-fr="add">Send</button></div>${FR.msg?`<p class="mut" style="margin:10px 0 0">${esc(FR.msg)}</p>`:''}</div>
- <div class="card"><h2>You</h2><label>Your friend code (share this)</label><input readonly value="${esc(FR.me?FR.me.friend_code:'')}" onfocus="this.select()" style="font-weight:700;letter-spacing:.08em"><label for="fname">Name your friends see</label><div class="row"><input id="fname" maxlength="24" value="${esc(FR.me?FR.me.display_name:'')}"><button data-fr="name">Save</button></div></div>`}
-document.addEventListener('click',async e=>{
- const b=e.target.closest('[data-fr]');if(!b)return;const a=b.dataset.fr,id=b.dataset.id;
- if(a==='reload'){FR.fresh=0;FR.err='';render();return}
- try{
-  if(a==='acc')await fapi('/rest/v1/friendships?id=eq.'+id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({status:'accepted'})});
-  else if(a==='del'||a==='dec'||a==='cancel'){if(a==='del'&&FR.armed!==id){FR.armed=id;render();return}await fapi('/rest/v1/friendships?id=eq.'+id,{method:'DELETE'});FR.armed=null}
-  else if(a==='add'){const c=document.getElementById('fcode').value.trim();if(!c)return;const r=await fapi('/rest/v1/rpc/request_friend',{method:'POST',body:JSON.stringify({code:c})});FR.msg=r.ok?({sent:'Request sent. They’ll see it in their Friends tab.',not_found:'No one has that code.',self:'That’s your own code.',exists:'You’re already connected, or a request is pending.'}[r.j]||'Done.'):friendsErr(r)}
-  else if(a==='name'){const n=document.getElementById('fname').value.trim().slice(0,24);if(n){const r=await fapi('/rest/v1/profiles?user_id=eq.'+sess.uid,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({display_name:n})});FR.msg=r.ok?'Name saved.':friendsErr(r)}}
-  await loadFriends(true)
- }catch(x){FR.msg='Couldn’t do that: '+(x.message==='auth'?'please log in again':x.message)}
- render()});
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-dy]');if(!b||!E)return;
  const x=+b.dataset.dy,d=E.d.days,i=d.indexOf(x);if(i<0)d.push(x);else d.splice(i,1);E.flip=x;edRender()});
@@ -589,7 +533,7 @@ document.addEventListener('touchend',e=>{
  if(Math.abs(dx)>70&&Math.abs(dx)>1.8*Math.abs(dy)&&dt<700)changeDay(dx<0?1:-1)},{passive:true});
 
 function pwCard(){return`<div class="card"><h2>Password</h2><label for="npw">New password</label><input id="npw" type="password" autocomplete="new-password" placeholder="At least 6 characters"><p class="mut" id="pwmsg" style="min-height:1.2em;margin:8px 0"></p><button data-auth="pw">Change password</button></div>`}
-function dangerCard(){return`<div class="card"><h2>Delete account</h2><p class="mut">Permanently deletes your account, your synced data and your friend connections, and clears this device. This can’t be undone.</p>${DA?`<label for="delc">Type DELETE to confirm</label><input id="delc" autocapitalize="characters" autocomplete="off"><p class="err" id="delmsg"></p><div class="row" style="margin-top:10px"><button class="ghost" data-auth="delno">Cancel</button><button class="ghost warn" data-auth="delgo">Delete my account</button></div>`:`<button class="ghost warn" data-auth="del" style="padding-left:0">Delete account…</button>`}</div>`}
+function dangerCard(){return`<div class="card"><h2>Delete account</h2><p class="mut">Permanently deletes your account and your synced data, and clears this device. This can’t be undone.</p>${DA?`<label for="delc">Type DELETE to confirm</label><input id="delc" autocapitalize="characters" autocomplete="off"><p class="err" id="delmsg"></p><div class="row" style="margin-top:10px"><button class="ghost" data-auth="delno">Cancel</button><button class="ghost warn" data-auth="delgo">Delete my account</button></div>`:`<button class="ghost warn" data-auth="del" style="padding-left:0">Delete account…</button>`}</div>`}
 async function changePw(){
  const el=document.getElementById('npw'),m=document.getElementById('pwmsg'),v=el.value;
  if(v.length<6){m.textContent='Use at least 6 characters.';return}
