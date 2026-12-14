@@ -30,21 +30,40 @@ button.pri{background:var(--acc);color:var(--bg);margin-top:16px}
 #signup{margin-top:10px}
 .err{color:var(--bad);margin:12px 0 0;min-height:1em}
 .skip{text-align:center;margin:22px 0 0;font-size:14px}.skip a{color:var(--mut)}
+[hidden]{display:none!important}
+.fp{text-align:right;margin:8px 0 0;font-size:13px}.fp a{color:var(--acc);text-decoration:none}
+.ok{color:var(--acc)}
 </style>
 </head>
 <body>
 <main>
 <img class="logo" src="icon-192.png" alt="">
 <h1>Check-in</h1>
-<p class="mut" style="margin:0">Log in to keep your habits in sync on all your devices.</p>
+<p class="mut" id="sub" style="margin:0">Log in to keep your habits in sync on all your devices.</p>
 <form id="f" class="card">
 <label for="em">Email</label>
 <input id="em" type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" required>
 <label for="pw">Password</label>
 <input id="pw" type="password" autocomplete="current-password" placeholder="At least 6 characters" required>
+<p class="fp"><a href="#" id="forgot">Forgot password?</a></p>
 <p class="err" id="err" role="alert"></p>
 <button class="pri" type="submit" id="login">Log in</button>
 <button type="button" id="signup">Create account</button>
+</form>
+<form id="ff" class="card" hidden>
+<label for="fem">Email</label>
+<input id="fem" type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" required>
+<p class="err" id="ferr" role="alert"></p>
+<button class="pri" type="submit" id="fgo">Send reset link</button>
+<button type="button" id="fback" style="margin-top:10px">Back to log in</button>
+</form>
+<form id="rf" class="card" hidden>
+<label for="np">New password</label>
+<input id="np" type="password" autocomplete="new-password" placeholder="At least 6 characters" required>
+<label for="np2">Repeat it</label>
+<input id="np2" type="password" autocomplete="new-password" required>
+<p class="err" id="rerr" role="alert"></p>
+<button class="pri" type="submit">Set new password</button>
 </form>
 <p class="skip"><a href="index.html#today" id="skip">Skip for now and use this device only</a></p>
 </main>
@@ -52,7 +71,11 @@ button.pri{background:var(--acc);color:var(--bg);margin-top:16px}
 const SB='https://snxaoxgnurdxbfhmcdhc.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNueGFveGdudXJkeGJmaG1jZGhjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNzY1NjQsImV4cCI6MjExMjc1MjU2NH0.XJmuHevumsnpI2zRfU-vJiKISzm0fYHu8_Cc-Ou69Jc';
 const $=id=>document.getElementById(id),err=t=>{$('err').textContent=t};
 const go=()=>location.replace('index.html#today');
-try{if(localStorage.getItem('checkin-sess'))go()}catch(e){}
+const SUB={f:'Log in to keep your habits in sync on all your devices.',ff:'We’ll email you a link to reset your password.',rf:'Choose a new password.'};
+function mode(m){['f','ff','rf'].forEach(id=>{$(id).hidden=id!==m});$('sub').textContent=SUB[m]}
+const H=new URLSearchParams(location.hash.slice(1)),rec=H.get('type')==='recovery'&&H.get('access_token')?{at:H.get('access_token'),rt:H.get('refresh_token')||'',ex:+H.get('expires_in')||3600}:null;
+if(rec){mode('rf');history.replaceState(null,'',location.pathname+location.search)}
+else{try{if(localStorage.getItem('checkin-sess'))go()}catch(e){}if(H.get('error_description'))err(H.get('error_description'))}
 let busy=false;
 function setBusy(b){busy=b;$('login').disabled=b;$('signup').disabled=b}
 async function auth(kind){
@@ -74,6 +97,32 @@ async function auth(kind){
  finally{setBusy(false)}}
 $('f').addEventListener('submit',e=>{e.preventDefault();auth('login')});
 $('signup').addEventListener('click',()=>auth('signup'));
+const fmsg=(t,ok)=>{const m=$('ferr');m.textContent=t;m.className=ok?'ok':'err'};
+$('forgot').addEventListener('click',e=>{e.preventDefault();mode('ff');$('fem').value=$('em').value;fmsg('',false)});
+$('fback').addEventListener('click',()=>mode('f'));
+$('ff').addEventListener('submit',async e=>{
+ e.preventDefault();const em=$('fem').value.trim(),b=$('fgo');
+ if(!em){fmsg('Enter your email.',false);return}
+ b.disabled=true;fmsg('Sending…',true);
+ try{
+  const r=await fetch(SB+'/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json',Authorization:'Bearer '+KEY},body:JSON.stringify({email:em})});
+  let j=null;try{j=await r.json()}catch(x){}
+  if(r.ok)fmsg('If that email has an account, a reset link is on its way. Check your inbox and spam folder.',true);
+  else fmsg((j&&(j.msg||j.error_description||j.message))||'Couldn’t send the email. Try again.',false)
+ }catch(x){fmsg('Couldn’t reach the server. Check your connection.',false)}
+ finally{b.disabled=false}});
+$('rf').addEventListener('submit',async e=>{
+ e.preventDefault();const a=$('np').value,m=$('rerr');
+ if(a.length<6){m.textContent='Use at least 6 characters.';return}
+ if(a!==$('np2').value){m.textContent='The two passwords don’t match.';return}
+ m.textContent='';
+ try{
+  const r=await fetch(SB+'/auth/v1/user',{method:'PUT',headers:{apikey:KEY,'Content-Type':'application/json',Authorization:'Bearer '+rec.at},body:JSON.stringify({password:a})});
+  let j=null;try{j=await r.json()}catch(x){}
+  if(!r.ok){m.textContent=(j&&(j.msg||j.error_description||j.message))||'Couldn’t set the password. Try again.';return}
+  localStorage.setItem('checkin-sess',JSON.stringify({at:rec.at,rt:rec.rt,exp:Date.now()+rec.ex*1000,uid:j.id,email:j.email}));
+  localStorage.removeItem('checkin-guest');go()
+ }catch(x){m.textContent='Couldn’t reach the server. Check your connection.'}});
 $('skip').addEventListener('click',()=>{try{localStorage.setItem('checkin-guest','1')}catch(e){}});
 </script>
 </body>
