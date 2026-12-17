@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#2f55e0">
 <link rel="manifest" href="manifest.webmanifest">
+<script src="squircle.js" defer></script>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script>try{var t=localStorage.getItem("checkin-theme");if(t)document.documentElement.setAttribute("data-theme",t);if(localStorage.getItem("checkin-motion")==="on")document.documentElement.setAttribute("data-motion","on")}catch(e){}</script>
@@ -28,18 +29,18 @@ body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 ui-rounded,"S
 main{max-width:560px;margin:0 auto;padding:18px 16px}
 h1{font-size:26px;margin:4px 0 14px;letter-spacing:-.02em}
 h2{font-size:17px;margin:0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.card{background:var(--card);border:0;border-radius:20px;padding:14px;margin-bottom:12px}
 .row{display:flex;align-items:center;gap:10px}.sp{justify-content:space-between}
 .mut{color:var(--mut);font-size:13px}
 .bar{height:6px;border-radius:3px;background:var(--accx);margin-top:10px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--acc);border-radius:3px}
 button,input,select,textarea{font:inherit;color:var(--text)}
-button{border:0;border-radius:12px;padding:10px 14px;background:var(--accx);color:var(--acc);font-weight:600;cursor:pointer}
+button{border:0;border-radius:14px;padding:10px 14px;background:var(--accx);color:var(--acc);font-weight:600;cursor:pointer}
 button.pri{background:var(--acc);color:var(--bg)}
 button.on{background:var(--acc);color:var(--bg)}
 button.ghost{background:none;color:var(--mut);padding:6px 8px}
 button.warn{color:var(--bad)}
-input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%}
+input,select,textarea{background:var(--bg);border:0;border-radius:12px;padding:9px 10px;width:100%}
 input[type=number]{width:96px;text-align:right}
 label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -79,7 +80,7 @@ textarea{min-height:90px;font-size:12px}
 .rm{display:flex;justify-content:space-between;opacity:.7;font-size:13px;margin-bottom:24px}
 .rq{font-size:20px;line-height:1.3;margin:18px 0 22px}
 @media (prefers-reduced-motion:reduce){html:not([data-motion="on"]) .rs{animation:none}html:not([data-motion="on"]) #recap .rc{transition:none}}
-.seg{display:flex;gap:3px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg{display:flex;gap:3px;background:var(--bg);border:0;border-radius:14px;padding:3px}
 .seg button{flex:1;background:none;color:var(--mut);padding:9px 6px}
 .seg button.on{background:var(--acc);color:var(--bg)}
 .mrow{display:flex;align-items:center;justify-content:space-between;cursor:pointer}
@@ -90,16 +91,16 @@ details summary{cursor:pointer;padding:12px 0 2px}
 .edh{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
 @media (prefers-reduced-motion:reduce){html:not([data-motion="on"]) #editor .ed{animation:none}}
 .syncbar{display:block;margin:-6px 0 12px;font-size:13px;color:var(--acc);text-decoration:none}
-.lnk{display:inline-block;border-radius:12px;padding:10px 14px;background:var(--acc);color:var(--bg);font-weight:600;text-decoration:none}
+.lnk{display:inline-block;border-radius:14px;padding:10px 14px;background:var(--acc);color:var(--bg);font-weight:600;text-decoration:none}
 .lvh{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:16px 2px 8px}
 nav a{font-size:13px;padding:10px 2px}
 :root{--spring:cubic-bezier(.2,.9,.25,1.12);--ease:cubic-bezier(.22,.8,.2,1)}
 .seg{position:relative}
-.seg .pill{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px - 3px*(var(--n) - 1))/var(--n));border-radius:9px;background:var(--acc);transform:translateX(calc(var(--i)*(100% + 3px)));transition:transform .5s var(--spring);pointer-events:none}
+.seg .pill{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px - 3px*(var(--n) - 1))/var(--n));border-radius:11px;background:var(--acc);transform:translateX(calc(var(--i)*(100% + 3px)));transition:transform .5s var(--spring);pointer-events:none}
 .seg.p button{position:relative;z-index:1;transition:color .25s,transform .12s}
 .seg.p button.on{background:none;color:var(--bg)}
 nav{--i:0}
-nav::before{content:"";position:absolute;left:8px;top:6px;height:calc(100% - 14px - env(safe-area-inset-bottom,0px));width:calc((100% - 16px)/4);border-radius:12px;background:var(--accx);transform:translateX(calc(var(--i)*100%));transition:transform .55s var(--spring)}
+.pill2{pointer-events:none;position:absolute;left:8px;top:6px;height:calc(100% - 14px - env(safe-area-inset-bottom,0px));width:calc((100% - 16px)/4);border-radius:14px;background:var(--accx);transform:translateX(calc(var(--i)*100%));transition:transform .55s var(--spring)}
 nav a{position:relative;transition:color .25s}
 nav a.cur{background:none}
 #app.sl-r>*{animation:slR .42s var(--ease) both}
@@ -107,10 +108,10 @@ nav a.cur{background:none}
 #app.sl-r>*:nth-child(n+3),#app.sl-l>*:nth-child(n+3){animation-delay:.04s}
 @keyframes slR{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
 @keyframes slL{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
-.step{display:flex;align-items:center;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:3px}
-.step button{width:38px;height:38px;padding:0;border-radius:11px;font-size:22px;line-height:1}
+.step{display:flex;align-items:center;gap:2px;background:var(--bg);border:0;border-radius:16px;padding:3px}
+.step button{width:38px;height:38px;padding:0;border-radius:13px;font-size:22px;line-height:1}
 .step .sv{width:auto;min-width:54px;padding:0 6px;background:none;color:var(--text);font-size:18px;font-weight:700;overflow:hidden}
-.step input.sv{width:72px;text-align:center;border:0;background:var(--accx);border-radius:11px;font-weight:700;font-size:18px;height:38px}
+.step input.sv{width:72px;text-align:center;border:0;background:var(--accx);border-radius:13px;font-weight:700;font-size:18px;height:38px}
 .roll{display:inline-block}
 .roll.up{animation:rUp .38s var(--spring)}.roll.dn{animation:rDn .38s var(--spring)}
 @keyframes rUp{from{transform:translateY(60%);opacity:0}to{transform:none;opacity:1}}
@@ -126,14 +127,17 @@ nav a.cur{background:none}
 @keyframes sheetOut{to{transform:translateY(4%) scale(.98);opacity:0}}
 button{transition:transform .12s,background-color .2s,color .2s}
 @media (prefers-reduced-motion:reduce){html:not([data-motion="on"]) *,html:not([data-motion="on"]) *::before{animation:none!important;transition:none!important}}
-button.tpl{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;color:var(--text);background:var(--card);font-weight:400;padding:14px;margin-bottom:10px;border:1px solid var(--line);border-radius:16px}
+button.tpl{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;color:var(--text);background:var(--card);font-weight:400;padding:14px;margin-bottom:10px;border:0;border-radius:20px}
+
+.sqd{border-radius:0!important}
+html.sq-native *{corner-shape:squircle}
 </style>
 </head>
 <body>
 <main id="app"></main>
 <div id="recap"></div>
 <div id="editor"></div>
-<nav id="nav">
+<nav id="nav"><i class="pill2"></i>
 <a href="#today" data-v="today">Today</a><a href="#dashboard" data-v="dashboard">Dashboard</a><a href="#metrics" data-v="metrics">Metrics</a><a href="#settings" data-v="settings">Settings</a>
 </nav>
 <script src="quotes.js"></script>
@@ -483,6 +487,7 @@ function syncNode(a,x,y){
  if(x.nodeType!==1)return;
  [...x.attributes].forEach(at=>{if(!y.hasAttribute(at.name)&&at.name!=='open')x.removeAttribute(at.name)});
  [...y.attributes].forEach(at=>{if(at.name!=='open'&&x.getAttribute(at.name)!==at.value)x.setAttribute(at.name,at.value)});
+ if(window.__sqApply)window.__sqApply(x);
  if(x.nodeName==='INPUT'){if(x!==document.activeElement&&x.value!==y.getAttribute('value')&&x.type!=='range'&&x.type!=='checkbox')x.value=y.getAttribute('value')||'';if(x.type==='range'){x.value=y.getAttribute('value')}}
  else if(x.nodeName==='TEXTAREA'){if(x!==document.activeElement)x.value=y.value}
  else syncKids(x,y)}

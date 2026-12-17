@@ -10,6 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#2f55e0">
 <link rel="manifest" href="manifest.webmanifest">
+<script src="squircle.js" defer></script>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
@@ -18,19 +19,21 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
 main{max-width:400px;margin:0 auto;padding:9vh 20px 32px}
-.logo{width:76px;height:76px;border-radius:18px;display:block;margin:0 0 18px}
+.logo{width:76px;height:76px;border-radius:20px;display:block;margin:0 0 18px}
 h1{font-size:30px;letter-spacing:-.02em;margin:0 0 6px}
 .mut{color:var(--mut)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:22px}
+.card{background:var(--card);border:0;border-radius:20px;padding:16px;margin-top:22px}
 label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}label:first-child{margin-top:0}
-input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%}
-button{font:inherit;width:100%;border:0;border-radius:12px;padding:13px 14px;background:var(--accx);color:var(--acc);font-weight:600;cursor:pointer;touch-action:manipulation;transition:transform .12s}
+input{font:inherit;color:var(--text);background:var(--bg);border:0;border-radius:12px;padding:11px 12px;width:100%}
+button{font:inherit;width:100%;border:0;border-radius:14px;padding:13px 14px;background:var(--accx);color:var(--acc);font-weight:600;cursor:pointer;touch-action:manipulation;transition:transform .12s}
 button:active{transform:scale(.98)}button:disabled{opacity:.6}
 button.pri{background:var(--acc);color:var(--bg);margin-top:16px}
 #signup{margin-top:10px}
 .err{color:var(--bad);margin:12px 0 0;min-height:1em}
 .skip{text-align:center;margin:22px 0 0;font-size:14px}.skip a{color:var(--mut)}
 [hidden]{display:none!important}
+.sqd{border-radius:0!important}
+html.sq-native *{corner-shape:squircle}
 .fp{text-align:right;margin:8px 0 0;font-size:13px}.fp a{color:var(--acc);text-decoration:none}
 .ok{color:var(--acc)}
 </style>
