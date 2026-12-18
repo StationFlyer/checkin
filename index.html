@@ -12,6 +12,7 @@
 <meta name="theme-color" content="#2f55e0">
 <link rel="manifest" href="manifest.webmanifest">
 <script src="squircle.js" defer></script>
+<script src="config.js"></script>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script>try{var t=localStorage.getItem("checkin-theme");if(t)document.documentElement.setAttribute("data-theme",t);if(localStorage.getItem("checkin-motion")==="on")document.documentElement.setAttribute("data-motion","on")}catch(e){}</script>
@@ -56,7 +57,7 @@ svg{width:100%;height:auto;display:block}
 .tl{stroke:var(--text);stroke-dasharray:3 3;opacity:.45}.lb{fill:var(--mut);font-size:9px;text-anchor:middle}
 .empty{text-align:center;padding:28px 12px}
 textarea{min-height:90px;font-size:12px}
-#recap .rc{overscroll-behavior:contain;position:fixed;inset:0;z-index:20;background:var(--rc);color:#fff;display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px));overflow:auto;transition:background .4s}
+#recap .rc,#tut .rc{overscroll-behavior:contain;position:fixed;inset:0;z-index:20;background:var(--rc);color:#fff;display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px));overflow:auto;transition:background .4s}
 .rp{display:flex;gap:4px}.rp i{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.3)}.rp i.f{background:#fff}
 .rh{display:flex;justify-content:space-between;margin:10px 0}
 .rc button{background:rgba(255,255,255,.18);color:#fff}
@@ -131,12 +132,14 @@ button.tpl{display:flex;justify-content:space-between;align-items:center;gap:10p
 
 .sqd{border-radius:0!important}
 html.sq-native *{corner-shape:squircle}
+.tx{margin:4px 0 22px}.tx div{padding:12px 14px;border-radius:16px;margin-top:8px;background:rgba(255,255,255,.16)}.tx .yes{background:rgba(255,255,255,.95);color:var(--rc);font-weight:600}
 </style>
 </head>
 <body>
 <main id="app"></main>
 <div id="recap"></div>
 <div id="editor"></div>
+<div id="tut"></div>
 <nav id="nav"><i class="pill2"></i>
 <a href="#today" data-v="today">Today</a><a href="#dashboard" data-v="dashboard">Dashboard</a><a href="#metrics" data-v="metrics">Metrics</a><a href="#settings" data-v="settings">Settings</a>
 </nav>
@@ -144,8 +147,20 @@ html.sq-native *{corner-shape:squircle}
 <script>
 let S={metrics:[],log:{}};
 try{const r=localStorage.getItem('checkin-v1');if(r){const o=JSON.parse(r);if(o&&o.metrics&&o.log)S=o}}catch(e){}
+const cl=o=>JSON.parse(JSON.stringify(o));
+const sj=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((r,x)=>{r[x]=v[x];return r},{}):v);
+S.lt=S.lt||{};S.del=S.del||{};
+let snap=cl({metrics:S.metrics,log:S.log});
+function stamp(){
+ const now=Date.now(),pm={},cm={};S.lt=S.lt||{};S.del=S.del||{};
+ snap.metrics.forEach(m=>{pm[m.id]=m});
+ S.metrics.forEach(m=>{cm[m.id]=m;const o=pm[m.id];if(!o)m.ts=now;else{const a=Object.assign({},o),b=Object.assign({},m);delete a.ts;delete b.ts;if(sj(a)!==sj(b))m.ts=now}});
+ Object.keys(pm).forEach(id=>{if(!cm[id]){S.del[id]=now;delete S.lt[id]}});
+ Object.keys(cm).forEach(id=>{const a=snap.log[id]||{},b=S.log[id]||{};
+  new Set(Object.keys(a).concat(Object.keys(b))).forEach(d=>{if(sj(a[d])!==sj(b[d])){(S.lt[id]=S.lt[id]||{})[d]=now}})});
+ snap=cl({metrics:S.metrics,log:S.log})}
 const persist=()=>{try{localStorage.setItem('checkin-v1',JSON.stringify(S))}catch(e){}};
-const save=()=>{S.ts=Date.now();persist();schedSync()};
+const save=()=>{S.ts=Date.now();stamp();persist();schedSync()};
 const pad=n=>String(n).padStart(2,'0');
 const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
@@ -188,7 +203,7 @@ function mstats(m){
  return{rows,done,met,streak}}
 const goal0=m=>{if(m.avoid&&m.type==='yesno'&&m.target===0)return'Avoid completely, every '+m.period;return(m.avoid?'At most ':'')+`${fmt(m.target)} ${unitOf(m)}`.trim()+(m.type==='number'&&m.agg==='avg'?' avg per day':'')+' per '+m.period};
 
-function empty(){return`<div class="card empty"><h2>No metrics yet</h2><p class="mut">Pick a template to get started, or build your own.</p><button class="pri" data-new="1">Add a metric</button></div>`}
+function empty(){return`<div class="card empty"><h2>No metrics yet</h2><p class="mut">Pick a template to get started, or build your own.</p><button class="pri" data-new="1">Add a metric</button><p style="margin:12px 0 0"><button class="ghost" data-act="tut">How to make a good metric</button></p></div>`}
 
 function vToday(){
  if(!S.metrics.length)return'<h1>Today</h1>'+syncbar()+empty();
@@ -233,13 +248,15 @@ function vMetrics(){
 function curMotion(){try{return localStorage.getItem('checkin-motion')||'auto'}catch(e){return'auto'}}
 function curTheme(){try{return localStorage.getItem('checkin-theme')||'auto'}catch(e){return'auto'}}
 function vSettings(){
- const th=curTheme(),url=location.href.split('#')[0].replace(/[^\/]*$/,'')+'index.html#today';
+ const th=curTheme(),url=location.href.split('#')[0].replace(/[^\/]*$/,'')+'index.html#recap';
  return`<h1>Settings</h1>${acctCard()}${sess?pwCard():''}
- <div class="card"><h2>Appearance</h2><div class="seg p" data-sk="theme" style="--n:3;margin-top:10px"><i class="pill" style="--i:${['auto','light','dark'].indexOf(th)}"></i>${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button data-th="${v}" class="${th===v?'on':''}">${l}</button>`).join('')}</div><div class="mut" style="margin:14px 0 6px">Animations</div><div class="seg p" data-sk="motion" style="--n:2"><i class="pill" style="--i:${curMotion()==='on'?1:0}"></i>${[['auto','Auto'],['on','Always on']].map(([v,l])=>`<button data-mo="${v}" class="${(curMotion()==='on'?'on':'auto')===v?'on':''}">${l}</button>`).join('')}</div><p class="mut" style="margin:8px 0 0">Auto follows your phone’s Reduce Motion setting. Choose Always on if the gliding animations aren’t showing.</p></div>
- <div class="card"><h2>Reminder</h2><p class="mut">In Shortcuts, create a Personal Automation for a time of day (say Monday 9:00), add an <b>Open App</b> action and choose Check-in. If it isn’t listed, use <b>Open URLs</b> with the link below instead, though that opens in Safari.</p><input readonly value="${esc(url)}" onfocus="this.select()"></div>
+ ${sess?pushCard():''}<div class="card"><h2>Appearance</h2><div class="seg p" data-sk="theme" style="--n:3;margin-top:10px"><i class="pill" style="--i:${['auto','light','dark'].indexOf(th)}"></i>${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button data-th="${v}" class="${th===v?'on':''}">${l}</button>`).join('')}</div><div class="mut" style="margin:14px 0 6px">Animations</div><div class="seg p" data-sk="motion" style="--n:2"><i class="pill" style="--i:${curMotion()==='on'?1:0}"></i>${[['auto','Auto'],['on','Always on']].map(([v,l])=>`<button data-mo="${v}" class="${(curMotion()==='on'?'on':'auto')===v?'on':''}">${l}</button>`).join('')}</div><p class="mut" style="margin:8px 0 0">Auto follows your phone’s Reduce Motion setting. Choose Always on if the gliding animations aren’t showing.</p></div>
+ <div class="card"><h2>Guide</h2><p class="mut" style="margin:6px 0 12px">A one-minute walkthrough of building metrics that stick.</p><button data-act="tut">Open the guide</button></div>
+ <div class="card"><h2>Shortcut</h2><p class="mut">In Shortcuts, create a Personal Automation for a time of day (say Monday 9:00), add an <b>Open App</b> action and choose Check-in. If it isn’t listed, use <b>Open URLs</b> with the link below instead, though that opens in Safari.</p><input readonly value="${esc(url)}" onfocus="this.select()"></div>
  <div class="card"><h2>Backup</h2><p class="mut">Your data is also saved to your account when you’re logged in. Export it to keep your own copy or move it somewhere else.</p><textarea id="bk" placeholder="Exported data appears here. Paste data here to import.">${esc(backup)}</textarea><div class="row" style="margin-top:8px"><button data-act="export">Export</button><button data-act="import">Import</button><button data-act="csv">CSV</button></div></div>${sess?dangerCard():''}`}
 
 function render(){
+ if(location.hash==='#recap'){history.replaceState(null,'',location.pathname+location.search+'#today');if(S.metrics.length){R={i:0};rrender()}}
  const h=location.hash.slice(1),v=['today','dashboard','metrics','settings'].includes(h)?h:'today';
  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('cur',a.dataset.v===v));
  const ORD=['today','dashboard','metrics','settings'],vi=ORD.indexOf(v);
@@ -366,7 +383,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.ef;if(f&&E)E.d[f]=e.target.value});
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.edit){e.preventDefault();edOpen(e.target.dataset.edit)}});
 const SB='https://snxaoxgnurdxbfhmcdhc.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNueGFveGdudXJkeGJmaG1jZGhjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNzY1NjQsImV4cCI6MjExMjc1MjU2NH0.XJmuHevumsnpI2zRfU-vJiKISzm0fYHu8_Cc-Ou69Jc';
-let sess=null,stText='',outArm=false,forceOut=false,syncing=false,again=false,stTimer=null;
+let ctries=0,sess=null,stText='',outArm=false,forceOut=false,syncing=false,again=false,stTimer=null;
 try{const r=localStorage.getItem('checkin-sess');if(r)sess=JSON.parse(r)}catch(e){}
 const isGuest=()=>{try{return localStorage.getItem('checkin-guest')==='1'}catch(e){return false}};
 if(!sess&&!isGuest())location.replace('login.html');
@@ -389,10 +406,25 @@ const errTxt=r=>((r.j&&(r.j.message||r.j.msg||r.j.error_description))||'Request 
 function setStatus(t){stText=t;const el=document.getElementById('syncst');if(el)el.textContent=t}
 function canRender(){const a=document.activeElement,t=a&&a.tagName;return !E&&!R&&t!=='INPUT'&&t!=='TEXTAREA'&&t!=='SELECT'}
 const hasData=o=>o.metrics.length>0||Object.keys(o.log||{}).length>0;
-function merge(a,b){
- const ids=new Set(a.metrics.map(m=>m.id)),metrics=a.metrics.concat(b.metrics.filter(m=>!ids.has(m.id))),log={};
- new Set(Object.keys(a.log||{}).concat(Object.keys(b.log||{}))).forEach(k=>{log[k]=Object.assign({},(a.log||{})[k],(b.log||{})[k])});
- return{metrics,log}}
+function mergeStates(a,b){
+ const ad=a.del||{},bd=b.del||{},al=a.lt||{},bl=b.lt||{},aL=a.log||{},bL=b.log||{};
+ const ids=[],seen=new Set(),add=id=>{if(!seen.has(id)){seen.add(id);ids.push(id)}};
+ b.metrics.forEach(m=>add(m.id));a.metrics.forEach(m=>add(m.id));Object.keys(bd).forEach(add);Object.keys(ad).forEach(add);
+ const out={metrics:[],log:{},lt:{},del:{}};
+ ids.forEach(id=>{
+  const ma=a.metrics.find(m=>m.id===id),mb=b.metrics.find(m=>m.id===id);
+  const ta=ma?(ma.ts||0):(ad[id]||0),tb=mb?(mb.ts||0):(bd[id]||0);
+  const win=(ta>tb||(ta===tb&&ma))?ma:mb;
+  if(!win){out.del[id]=Math.max(ta,tb);return}
+  out.metrics.push(win);
+  const la=aL[id]||{},lb=bL[id]||{},sa=al[id]||{},sb=bl[id]||{};
+  new Set(Object.keys(la).concat(Object.keys(lb),Object.keys(sa),Object.keys(sb))).forEach(d=>{
+   const x=sa[d]||0,y=sb[d]||0,va=la[d],vb=lb[d];let v,t;
+   if(x>y){v=va;t=x}else if(y>x){v=vb;t=y}else{v=va!==undefined?va:vb;t=x}
+   if(v!==undefined)(out.log[id]=out.log[id]||{})[d]=v;
+   if(t)(out.lt[id]=out.lt[id]||{})[d]=t})});
+ const core=q=>sj({m:q.metrics,l:q.log,t:q.lt||{},d:q.del||{}}),c=core(out);
+ return{state:out,changed:c!==core(a),push:c!==core(b)}}
 function schedSync(){if(!sess)return;clearTimeout(stTimer);stTimer=setTimeout(sync,800)}
 async function sync(){
  if(!sess)return true;
@@ -400,22 +432,25 @@ async function sync(){
  syncing=true;setStatus('Syncing…');let ok=false,changed=false;
  try{
   const tk=await token();if(!tk)throw new Error('auth');
-  const g=await api('/rest/v1/user_data?select=data&user_id=eq.'+sess.uid,{},tk);
+  const g=await api('/rest/v1/user_data?select=data,updated_at&user_id=eq.'+sess.uid,{},tk);
   if(!g.ok)throw new Error(errTxt(g));
   const row=g.j&&g.j[0],rem=row&&row.data&&Array.isArray(row.data.metrics)?row.data:null;
   if(S.owner&&S.owner!==sess.uid)delete S.owner;
-  let push=false;
+  let push=false,conflict=false;
   if(!rem){push=hasData(S)}
-  else if(S.owner!==sess.uid){
-   if(hasData(S)){const m=merge(rem,S);S=Object.assign({},rem,m,{ts:Date.now()});push=true}
-   else S=Object.assign({metrics:[],log:{}},rem);
-   changed=true}
-  else if((rem.ts||0)>(S.ts||0)){S=Object.assign({metrics:[],log:{}},rem);changed=true}
-  else if((S.ts||0)>(rem.ts||0))push=true;
-  S.owner=sess.uid;persist();
+  else{const r=mergeStates(S,rem);push=r.push;if(r.changed){S=Object.assign({},S,r.state);snap=cl({metrics:S.metrics,log:S.log});changed=true}}
+  S.owner=sess.uid;S.ts=Math.max(S.ts||0,(rem&&rem.ts)||0);persist();
   if(push){
-   const p=await api('/rest/v1/user_data',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:sess.uid,data:S,updated_at:new Date().toISOString()})},tk);
-   if(!p.ok)throw new Error(errTxt(p))}
+   const nu=new Date().toISOString();
+   if(row){
+    const p=await api('/rest/v1/user_data?user_id=eq.'+sess.uid+'&updated_at=eq.'+encodeURIComponent(row.updated_at),{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({data:S,updated_at:nu})},tk);
+    if(!p.ok)throw new Error(errTxt(p));
+    if(!(p.j&&p.j.length))conflict=true}
+   else{
+    const p=await api('/rest/v1/user_data',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:sess.uid,data:S,updated_at:nu})},tk);
+    if(!p.ok)throw new Error(errTxt(p))}}
+  if(conflict){if(++ctries>4)throw new Error('Another device keeps saving at the same time. Try again in a moment.');again=true;if(changed&&canRender())render();return false}
+  ctries=0;
   ok=true;setStatus('Synced');
   if(changed&&canRender())render();
  }catch(e){if(sess)setStatus(navigator.onLine===false?'Offline. Will sync when you’re back online.':'Couldn’t sync: '+(e.message==='auth'?'please log in again':/foreign key/.test(e.message)?'your account no longer exists on the server. Log out and sign in again.':e.message))}
@@ -430,7 +465,7 @@ async function logout(){
  const ok=await sync();
  if(!ok&&!forceOut){forceOut=true;autherr('Couldn’t sync your latest changes. Tap Log out again to log out anyway. The data on this device is kept.');return}
  try{await api('/auth/v1/logout',{method:'POST'},sess.at)}catch(e){}
- if(ok){S={metrics:[],log:{},ts:0};persist()}
+ await pushCleanup();if(ok){S={metrics:[],log:{},lt:{},del:{},ts:0};snap=cl({metrics:[],log:{}});persist()}
  outArm=false;forceOut=false;dropSess();try{localStorage.removeItem('checkin-guest')}catch(e){}location.replace('login.html')}
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-auth]');if(!b)return;
@@ -513,6 +548,7 @@ function pkHTML(){
  const ix=TPL.map((t,i)=>[t,i]),more=ix.filter(x=>!x[0].avoid),less=ix.filter(x=>x[0].avoid);
  return`<div class="ed in"><div class="edc"><div class="edh"><button class="ghost" data-pk="x">Cancel</button><h2>Add a metric</h2><span style="width:64px"></span></div>
  <button class="pri" style="width:100%;padding:14px;margin:12px 0 4px" data-pk="blank">Start from scratch</button>
+ <button class="ghost" style="width:100%" data-pk="tut">New to this? Read the 1-minute guide</button>
  <div class="lvh">Do more</div>${more.map(x=>row(x[0],x[1])).join('')}<div class="lvh">Cut back</div>${less.map(x=>row(x[0],x[1])).join('')}</div></div>`}
 function pkOpen(){PK=true;document.getElementById('editor').innerHTML=pkHTML();document.body.style.overflow='hidden'}
 function pkClose(){
@@ -523,6 +559,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-pk],[data-tpl]');if(!b)return;
  if(b.dataset.tpl!=null){PK=false;edOpen(null,TPL[+b.dataset.tpl])}
  else if(b.dataset.pk==='blank'){PK=false;edOpen(null)}
+ else if(b.dataset.pk==='tut'){pkClose();TUT={i:0};tutRender()}
  else pkClose()});
 
 function changeDay(dir){
@@ -553,7 +590,7 @@ async function delAccount(){
  m.textContent='Deleting…';
  try{const r=await fapi('/rest/v1/rpc/delete_my_account',{method:'POST',body:'{}'});
   if(!r.ok){m.textContent=r.status===404?'Account deletion isn’t set up yet. Run the account SQL in Supabase first.':errTxt(r);return}
-  S={metrics:[],log:{},ts:0};persist();try{localStorage.removeItem('checkin-guest')}catch(e){}dropSess();location.replace('login.html')
+  S={metrics:[],log:{},lt:{},del:{},ts:0};snap=cl({metrics:[],log:{}});persist();try{localStorage.removeItem('checkin-guest');if(PS.sub)PS.sub.unsubscribe()}catch(e){}dropSess();location.replace('login.html')
  }catch(e){m.textContent='Couldn’t reach the server. Try again.'}}
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-auth]');if(!b)return;const a=b.dataset.auth;
@@ -574,6 +611,85 @@ async function exportCSV(){
   a.href=url;a.download='checkin-export.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)
  }catch(e){if(e&&e.name==='AbortError')return;backup=csv;render()}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="csv"]');if(b)exportCSV()});
+
+let TUT=null;
+const TIPS=[
+ {t:'Make it answerable in two seconds',p:'If you have to think about whether it counts, it’s too vague. Name the exact thing you’ll do.',bad:'Be healthier',good:'Walk for 20 minutes'},
+ {t:'Start smaller than feels useful',p:'A target you hit most days builds the habit. You can raise it later from the metric’s editor.',bad:'Read for an hour every day',good:'Read 10 pages'},
+ {t:'Pick the right type',p:'Yes / no is for things you do or don’t. Count adds up, like pages or glasses. Amount is a measurement, like litres or hours, and can be averaged over a week.',bad:'Water as a yes / no',good:'Water as an Amount, in litres'},
+ {t:'Match the period to real life',p:'Daily suits things you do every day. Use weekly when you have some flexibility, and switch on specific days if your schedule is fixed.',bad:'Gym, 7 times a week',good:'Gym, 3 times a week, on Mon, Wed and Fri'},
+ {t:'Cutting back? Stay under',p:'Set the goal to “Stay under” and log it whenever you slip. A target of 0 means never, or allow a small limit.',bad:'Drink less soda',good:'Soda: stay under 1 a week'},
+ {t:'Mix easy and hard',p:'Give each metric a difficulty. The recap starts with your easiest ones so you build momentum first. Three to six metrics is plenty.',bad:'12 metrics from day one',good:'4 metrics: 2 easy, 1 intermediate, 1 hard'},
+ {t:'Check in, then adjust',p:'Missing a lot? The target is too big, so shrink it. Never missing? Nudge it up. Glance at your Dashboard once a week and tweak.'}];
+function tutHTML(){
+ const n=TIPS.length,i=TUT.i,x=TIPS[i],hue=(i*47+215)%360,last=i===n-1;
+ const bars=TIPS.map((_,k)=>`<i class="${k<=i?'f':''}"></i>`).join('');
+ return`<div class="rc" style="--rc:hsl(${hue} 62% 34%)"><div class="rp">${bars}</div><div class="rh"><button data-tt="back" ${i===0?'style="visibility:hidden"':''}>‹ Back</button><button data-tt="x" aria-label="Close guide">✕</button></div><div class="rs"><div class="rk">${i+1} of ${n}</div><h2 class="rt">${x.t}</h2><p class="rsub" style="font-size:19px;line-height:1.4">${x.p}</p>${x.bad?`<div class="tx"><div>✕ ${x.bad}</div><div class="yes">✓ ${x.good}</div></div>`:'<div style="height:22px"></div>'}<button class="rnext" data-tt="${last?'add':'next'}">${last?'Add a metric':'Next'}</button></div></div>`}
+function tutRender(){document.getElementById('tut').innerHTML=TUT?tutHTML():'';document.body.style.overflow=TUT?'hidden':''}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-tt],[data-act="tut"]');if(!b)return;
+ if(b.dataset.act==='tut'){TUT={i:0};tutRender();return}
+ const a=b.dataset.tt;if(!TUT)return;
+ if(a==='next')TUT.i++;else if(a==='back'){if(TUT.i>0)TUT.i--}
+ else{TUT=null;tutRender();if(a==='add')pkOpen();return}
+ tutRender()});
+
+/* ---- push reminders ---- */
+const VAPID=(window.CHECKIN_CONFIG&&window.CHECKIN_CONFIG.vapidPublicKey)||'';
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const b64u=t=>{const r=atob((t+'='.repeat((4-t.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+const fmtT=t=>{const[h,m]=t.split(':').map(Number);return((h%12)||12)+':'+String(m).padStart(2,'0')+' '+(h<12?'am':'pm')};
+const epq=sub=>'/rest/v1/push_subscriptions?endpoint=eq.'+encodeURIComponent(sub.endpoint);
+let PS={sub:null,row:null,msg:'',loaded:false},psT=null;
+async function pushState(){
+ if(!pushOK()||!sess)return;
+ try{
+  const reg=await navigator.serviceWorker.getRegistration(),sub=reg&&await reg.pushManager.getSubscription();
+  PS.sub=sub||null;PS.row=null;
+  if(sub){const r=await fapi(epq(sub)+'&select=remind_time,only_if_left');if(r.ok&&r.j&&r.j[0])PS.row=r.j[0]}
+ }catch(e){}
+ if(location.hash==='#settings'&&canRender())render()}
+async function pushCleanup(){
+ try{if(!pushOK())return;const reg=await navigator.serviceWorker.getRegistration(),sub=reg&&await reg.pushManager.getSubscription();
+  if(sub){await fapi(epq(sub),{method:'DELETE'});await sub.unsubscribe()}}catch(e){}}
+async function pushOn(){
+ try{
+  const perm=await Notification.requestPermission();
+  if(perm!=='granted'){PS.msg='Notifications are blocked. Allow them for Check-in in the iPhone Settings app, under Notifications.';render();return}
+  const reg=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;
+  const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)}),j=sub.toJSON();
+  const row={remind_time:(PS.row&&PS.row.remind_time)||'20:00',only_if_left:PS.row?PS.row.only_if_left:true};
+  const r=await fapi('/rest/v1/push_subscriptions?on_conflict=endpoint',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(Object.assign({user_id:sess.uid,endpoint:sub.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'},row))});
+  if(!r.ok)throw new Error(r.status===404?'Reminders aren’t set up in Supabase yet. Run the reminders SQL first.':errTxt(r));
+  PS.sub=sub;PS.row=row;PS.msg='Reminders are on.'
+ }catch(e){PS.msg='Couldn’t turn on reminders: '+(e.message||e)}
+ render()}
+function pushPatch(p){
+ if(!PS.sub||!PS.row)return;Object.assign(PS.row,p);render();clearTimeout(psT);
+ psT=setTimeout(async()=>{try{const r=await fapi(epq(PS.sub),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(p)});if(!r.ok){PS.msg=errTxt(r);render()}}catch(e){PS.msg='Couldn’t save that. Try again.';render()}},600)}
+function pushCard(){
+ const h='<div class="card"><h2>Reminders</h2>';
+ if(!pushOK())return h+'<p class="mut" style="margin:6px 0 0">Reminders need the Home Screen app. In Safari, use Share, then Add to Home Screen (iOS 16.4 or later), and open Check-in from there.</p></div>';
+ if(!VAPID)return h+'<p class="mut" style="margin:6px 0 0">Reminders aren’t set up yet. Add your push key to config.js to turn them on.</p></div>';
+ const note=PS.msg?`<p class="mut" style="margin:10px 0 0">${esc(PS.msg)}</p>`:'';
+ if(!PS.sub)return h+`<p class="mut" style="margin:6px 0 12px">A nudge at a time you choose, only when you still have things to log.</p><button class="pri" data-push="on">Turn on reminders</button>${note}</div>`;
+ const r=PS.row||{remind_time:'20:00',only_if_left:true};
+ return h+`<div class="row sp" style="margin:12px 0"><span>Remind me at</span><div class="step"><button data-push="tm-" aria-label="Earlier">−</button><span class="sv" style="display:inline-flex;align-items:center;justify-content:center;min-width:92px">${fmtT(r.remind_time)}</span><button data-push="tm+" aria-label="Later">+</button></div></div>
+ <div class="mut" style="margin:14px 0 6px">Only when something’s left to log</div><div class="seg p" data-sk="pushleft" style="--n:2"><i class="pill" style="--i:${r.only_if_left?0:1}"></i><button data-push="left1" class="${r.only_if_left?'on':''}">Yes</button><button data-push="left0" class="${r.only_if_left?'':'on'}">No, always</button></div>
+ <div class="row" style="margin-top:14px"><button data-push="test">Send a test</button><button class="ghost warn" data-push="off">Turn off</button></div>${note}</div>`}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-push]');if(!b)return;const a=b.dataset.push;
+ try{
+  if(a==='on')await pushOn();
+  else if(a==='tm-'||a==='tm+'){const r=PS.row;if(!r)return;const[h,m]=r.remind_time.split(':').map(Number),t=(h*60+m+(a==='tm+'?15:-15)+1440)%1440;pushPatch({remind_time:String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')})}
+  else if(a==='left1'||a==='left0')pushPatch({only_if_left:a==='left1'});
+  else if(a==='off'){const s=PS.sub;await fapi(epq(s),{method:'DELETE'});try{await s.unsubscribe()}catch(x){}PS.sub=null;PS.row=null;PS.msg='Reminders are off.';render()}
+  else if(a==='test'){
+   PS.msg='Sending…';render();const tk=await token();
+   const r=await fetch(SB+'/functions/v1/send-reminders',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+tk,'Content-Type':'application/json'},body:JSON.stringify({test:true})});
+   PS.msg=r.ok?'Test sent. It should arrive in a few seconds.':(r.status===404?'The reminder function isn’t deployed yet.':'Couldn’t send the test ('+r.status+').');render()}
+ }catch(x){PS.msg='Something went wrong: '+(x.message||x);render()}});
+if(pushOK()&&Notification.permission==='granted')navigator.serviceWorker.register('sw.js').catch(()=>{});
 document.addEventListener('click',e=>{
  const m=e.target.closest('[data-mo]');if(!m)return;
  try{if(m.dataset.mo==='on')localStorage.setItem('checkin-motion','on');else localStorage.removeItem('checkin-motion')}catch(x){}
@@ -585,7 +701,7 @@ document.addEventListener('click',e=>{
  try{if(v==='auto')localStorage.removeItem('checkin-theme');else localStorage.setItem('checkin-theme',v)}catch(x){}
  if(v==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',v);
  render()});
-if(sess)sync();
+if(sess){sync();PS.loaded=true;pushState()}
 render();
 </script>
 </body>
