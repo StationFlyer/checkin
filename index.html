@@ -191,12 +191,18 @@ const lvl=m=>LV.includes(m.level)?m.level:'medium';
 const ordered=()=>S.metrics.map((m,i)=>[m,i]).sort((a,b)=>LV.indexOf(lvl(a[0]))-LV.indexOf(lvl(b[0]))||a[1]-b[1]).map(x=>x[0]);
 const due=(m,d)=>!m.days||!m.days.length||m.days.includes(d.getDay());
 const dayTxt=m=>m.days&&m.days.length&&m.days.length<7?DW.filter(x=>m.days.includes(x)).map(x=>DN[x]).join(', '):'';
-const rlist=()=>ordered().filter(m=>due(m,pd(day)));
+const isPaused=m=>!!(m.pauses&&m.pauses.length&&m.pauses[m.pauses.length-1].to===null);
+const pausedOn=(m,d)=>{const x=ds(d);return(m.pauses||[]).some(r=>r.from<=x&&(r.to===null||x<=r.to))};
+const fullyPaused=(m,s)=>{const f=ds(s),l=padd(s,m.period,1);l.setDate(l.getDate()-1);const e=ds(l);return(m.pauses||[]).some(r=>r.from<=f&&(r.to===null||r.to>=e))};
+const rlist=()=>ordered().filter(m=>due(m,pd(day))&&!pausedOn(m,pd(day)));
 const goal=m=>goal0(m)+(dayTxt(m)?' · '+dayTxt(m):'');
 function mstats(m){
- const cs=pstart(new Date(),m.period);let rows=[];
- if(m.period==='day'&&m.days&&m.days.length){const x=new Date(cs);for(let g=0;rows.length<8&&g<70;g++){if(m.days.includes(x.getDay()))rows.unshift({s:new Date(x),v:pval(m,x),cur:g===0});x.setDate(x.getDate()-1)}}
- else for(let i=7;i>=0;i--){const s=padd(cs,m.period,-i);rows.push({s,v:pval(m,s),cur:i===0})}
+ const cs=pstart(new Date(),m.period),dayOnly=m.period==='day'&&m.days&&m.days.length;let rows=[];
+ for(let i=0;rows.length<8&&i<90;i++){
+  const s=padd(cs,m.period,-i);
+  if(dayOnly&&!m.days.includes(s.getDay()))continue;
+  if(fullyPaused(m,s))continue;
+  rows.unshift({s,v:pval(m,s),cur:i===0})}
  const done=rows.filter(r=>!r.cur),met=done.filter(r=>hit(m,r.v)).length,cr=rows.find(r=>r.cur);
  let streak=0;for(let i=done.length-1;i>=0&&hit(m,done[i].v);i--)streak++;
  if(cr&&hit(m,cr.v))streak++;
@@ -216,10 +222,11 @@ function vToday(){
    ?`<button class="${v===true?'on':''}${BUMP&&BUMP.id===m.id?' pop':''}" data-yn="${m.id}">${m.avoid?(v===true?'Slipped':'I did this'):(v===true?'Done ✓':'Mark done')}</button>`
    :stepCtl(m,v);
   return`<div class="card" ${due(m,d)?'':'style="opacity:.65"'}><div class="row sp"><div><h2>${esc(m.name)}</h2><div class="mut">${m.avoid?fmt(cur)+' (max '+fmt(m.target)+')':fmt(cur)+' of '+fmt(m.target)}${m.unit&&m.type!=='yesno'?' '+esc(m.unit):''} this ${m.period}${m.type==='number'&&m.agg==='avg'?' (avg)':''}</div></div>${ctl}</div><div class="bar"><i data-bk="${m.id}-${day}" data-w="${pct}" style="width:${pct}%${m.avoid&&cur>m.target?';background:var(--bad)':''}"></i></div></div>`};
- const sch=ordered().filter(m=>due(m,d)),off=ordered().filter(m=>!due(m,d)),multi=new Set(sch.map(lvl)).size>1;
+ const vis=ordered().filter(m=>!pausedOn(m,d)),sch=vis.filter(m=>due(m,d)),off=vis.filter(m=>!due(m,d)),multi=new Set(sch.map(lvl)).size>1;
  let items='',last='';
  sch.forEach(m=>{if(multi&&lvl(m)!==last){last=lvl(m);items+=`<div class="lvh">${LVN[last]}</div>`}items+=card(m)});
  if(off.length)items+=`<div class="lvh">${isToday?'Not scheduled today':'Not scheduled that day'}</div>`+off.map(card).join('');
+ if(!vis.length)items+='<p class="mut" style="text-align:center;margin-top:24px">All your metrics are paused. Resume one from the Metrics tab.</p>';
  return'<h1>Check-in</h1>'+syncbar()+'<button class="pri" style="width:100%;padding:14px;font-size:17px;margin-bottom:14px" data-act="recap">Start daily recap</button>'+head+items}
 
 function chart(m,rows){
@@ -235,7 +242,7 @@ function chart(m,rows){
 function vDash(){
  if(!S.metrics.length)return'<h1>Dashboard</h1>'+empty();
  let tot=0,hits=0;
- const cards=ordered().map(m=>{
+ const cards=ordered().filter(m=>!isPaused(m)).map(m=>{
   const{rows,done,met,streak}=mstats(m);tot+=done.length;hits+=met;
   const last=done[done.length-1],ok=last&&hit(m,last.v),n=done.length||1,avg=done.reduce((a,r)=>a+r.v,0)/n;
   return`<div class="card"><div class="row sp"><div><h2>${esc(m.name)}</h2><div class="mut">${esc(goal(m))} · ${LVN[lvl(m)]}</div></div>${last?`<span class="chip ${ok?'':'no'}">Last ${m.period}: ${ok?'met':'missed'}</span>`:''}</div>
@@ -243,7 +250,9 @@ function vDash(){
  return`<h1>Dashboard</h1><div class="card row sp"><div><h2>Overall hit rate</h2><div class="mut">Completed periods, last 8 per metric</div></div><b style="font-size:28px">${tot?Math.round(hits/tot*100)+'%':'–'}</b></div>`+cards+`<p class="mut">Solid bars hit the goal (for “avoid” metrics, that means staying within the limit), faded bars missed it, and the outlined bar is the period in progress.</p>`}
 
 function vMetrics(){
- let lastL='';const list=ordered().map(m=>{let h='';if(lvl(m)!==lastL){lastL=lvl(m);h=`<div class="lvh">${LVN[lastL]}</div>`}return h+`<div class="card mrow" data-edit="${m.id}" role="button" tabindex="0"><div><h2>${esc(m.name)}</h2><div class="mut">${esc(goal(m))}</div></div><span class="mut">Edit ›</span></div>`}).join('');
+ const row=(m,pz)=>`<div class="card mrow" ${pz?'style="opacity:.62" ':''}data-edit="${m.id}" role="button" tabindex="0"><div><h2>${esc(m.name)}</h2><div class="mut">${esc(goal(m))}</div></div><span class="row" style="gap:2px"><button class="ghost" data-pause="${m.id}">${pz?'Resume':'Pause'}</button><span class="mut">Edit ›</span></span></div>`;
+ let lastL='';const act=ordered().filter(m=>!isPaused(m)),pzd=ordered().filter(isPaused);
+ const list=act.map(m=>{let h='';if(lvl(m)!==lastL){lastL=lvl(m);h=`<div class="lvh">${LVN[lastL]}</div>`}return h+row(m,false)}).join('')+(pzd.length?`<div class="lvh">Paused</div>`+pzd.map(m=>row(m,true)).join(''):'');
  return`<h1>Metrics</h1><button class="pri" style="width:100%;padding:14px;font-size:17px;margin-bottom:14px" data-new="1">Add a metric</button>${list||'<p class="mut">Nothing here yet.</p>'}`}
 function curMotion(){try{return localStorage.getItem('checkin-motion')||'auto'}catch(e){return'auto'}}
 function curTheme(){try{return localStorage.getItem('checkin-theme')||'auto'}catch(e){return'auto'}}
@@ -368,6 +377,7 @@ function edSave(){
  if(E.id)Object.assign(S.metrics.find(m=>m.id===E.id),o);else S.metrics.push(Object.assign({id:uid()},o));
  save();edClose();render()}
 document.addEventListener('click',e=>{
+ if(e.target.closest('[data-pause]'))return;
  const n=e.target.closest('[data-new],[data-edit],[data-ed],[data-sf]');if(!n)return;
  const D=n.dataset;
  if(D.new)pkOpen();
@@ -690,6 +700,13 @@ document.addEventListener('click',async e=>{
    PS.msg=r.ok?'Test sent. It should arrive in a few seconds.':(r.status===404?'The reminder function isn’t deployed yet.':'Couldn’t send the test ('+r.status+').');render()}
  }catch(x){PS.msg='Something went wrong: '+(x.message||x);render()}});
 if(pushOK()&&Notification.permission==='granted')navigator.serviceWorker.register('sw.js').catch(()=>{});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-pause]');if(!b)return;
+ const m=S.metrics.find(x=>x.id===b.dataset.pause);if(!m)return;
+ m.pauses=m.pauses||[];
+ if(isPaused(m)){const l=m.pauses[m.pauses.length-1],y=new Date();y.setDate(y.getDate()-1);l.to=ds(y);if(l.to<l.from)m.pauses.pop()}
+ else m.pauses.push({from:ds(new Date()),to:null});
+ save();render()});
 document.addEventListener('click',e=>{
  const m=e.target.closest('[data-mo]');if(!m)return;
  try{if(m.dataset.mo==='on')localStorage.setItem('checkin-motion','on');else localStorage.removeItem('checkin-motion')}catch(x){}
