@@ -15,7 +15,7 @@
 <script src="config.js"></script>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script>try{var t=localStorage.getItem("checkin-theme");if(t)document.documentElement.setAttribute("data-theme",t);if(localStorage.getItem("checkin-motion")==="on")document.documentElement.setAttribute("data-motion","on")}catch(e){}</script>
+<script>try{var t=localStorage.getItem("checkin-theme");if(t)document.documentElement.setAttribute("data-theme",t);if(localStorage.getItem("checkin-motion")==="on")document.documentElement.setAttribute("data-motion","on");var a=localStorage.getItem("checkin-accent");if(a)document.documentElement.setAttribute("data-accent",a)}catch(e){}</script>
 <style>
 :root{--bg:#f4f5fa;--card:#fff;--text:#161a2b;--mut:#6b7186;--acc:#2f55e0;--accx:#e6ebfd;--bad:#c4572f;--line:#dfe2ee;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10121b;--card:#1a1d2b;--text:#eceefa;--mut:#9aa0ba;--acc:#7b97ff;--accx:#25305c;--bad:#f09a73;--line:#2b2f45;color-scheme:dark}}
@@ -133,6 +133,24 @@ button.tpl{display:flex;justify-content:space-between;align-items:center;gap:10p
 .sqd{border-radius:0!important}
 html.sq-native *{corner-shape:squircle}
 .tx{margin:4px 0 22px}.tx div{padding:12px 14px;border-radius:16px;margin-top:8px;background:rgba(255,255,255,.16)}.tx .yes{background:rgba(255,255,255,.95);color:var(--rc);font-weight:600}
+:root[data-accent="violet"]{--acc:#7048e8;--accx:#eee8fd}
+:root[data-accent="teal"]{--acc:#0f8b8d;--accx:#ddf3f3}
+:root[data-accent="green"]{--acc:#2f9e44;--accx:#e1f5e6}
+:root[data-accent="orange"]{--acc:#e8590c;--accx:#ffeadc}
+:root[data-accent="pink"]{--acc:#d6336c;--accx:#fde4ee}
+@media (prefers-color-scheme:dark){:root[data-accent="violet"]:not([data-theme="light"]){--acc:#a78bfa;--accx:#2c2352}:root[data-accent="teal"]:not([data-theme="light"]){--acc:#4fd1c5;--accx:#173a3a}:root[data-accent="green"]:not([data-theme="light"]){--acc:#69db7c;--accx:#1b3a24}:root[data-accent="orange"]:not([data-theme="light"]){--acc:#ff922b;--accx:#43291a}:root[data-accent="pink"]:not([data-theme="light"]){--acc:#f783ac;--accx:#42202f}}
+:root[data-theme="dark"][data-accent="violet"]{--acc:#a78bfa;--accx:#2c2352}
+:root[data-theme="dark"][data-accent="teal"]{--acc:#4fd1c5;--accx:#173a3a}
+:root[data-theme="dark"][data-accent="green"]{--acc:#69db7c;--accx:#1b3a24}
+:root[data-theme="dark"][data-accent="orange"]{--acc:#ff922b;--accx:#43291a}
+:root[data-theme="dark"][data-accent="pink"]{--acc:#f783ac;--accx:#42202f}
+.sw{width:40px;height:40px;padding:0;border-radius:13px;background:var(--c);color:#fff;font-size:18px;font-weight:700;transition:transform .3s var(--spring)}
+.sw.sel{transform:scale(1.14)}
+.ms{background:#fff;color:var(--rc);border-radius:18px;padding:12px 16px;margin:12px 0 0;font-size:17px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ms b{font-size:34px;line-height:1}.ms span{margin-left:auto;font-weight:600;opacity:.8}
+.conf{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2}
+.conf i{position:absolute;top:-24px;border-radius:2px;opacity:0;animation:fall linear forwards}
+@keyframes fall{0%{transform:translateY(0) rotate(0);opacity:1}100%{transform:translateY(110vh) rotate(560deg);opacity:1}}
 </style>
 </head>
 <body>
@@ -194,6 +212,24 @@ const dayTxt=m=>m.days&&m.days.length&&m.days.length<7?DW.filter(x=>m.days.inclu
 const isPaused=m=>!!(m.pauses&&m.pauses.length&&m.pauses[m.pauses.length-1].to===null);
 const pausedOn=(m,d)=>{const x=ds(d);return(m.pauses||[]).some(r=>r.from<=x&&(r.to===null||x<=r.to))};
 const fullyPaused=(m,s)=>{const f=ds(s),l=padd(s,m.period,1);l.setDate(l.getDate()-1);const e=ds(l);return(m.pauses||[]).some(r=>r.from<=f&&(r.to===null||r.to>=e))};
+const MILES=[7,14,30,60,100,200,365],DAYF=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function freezesPer(){try{const v=parseInt(localStorage.getItem('checkin-freezes'));return isFinite(v)&&v>=0?Math.min(v,10):3}catch(e){return 3}}
+function firstDate(m){const k=Object.keys(S.log[m.id]||{}).sort()[0],c=m.created;return c&&(!k||c<k)?c:(k||(m.avoid?ds(new Date()):null))}
+function fullStreak(m){
+ const first=firstDate(m),N=freezesPer();if(!first)return{n:0,used:0};
+ const cs=pstart(new Date(),m.period),dayOnly=m.period==='day'&&m.days&&m.days.length,used={};let n=0;
+ for(let i=0;i<4000;i++){
+  const s0=padd(cs,m.period,-i),e=padd(s0,m.period,1);e.setDate(e.getDate()-1);
+  if(ds(e)<first)break;
+  if(dayOnly&&!m.days.includes(s0.getDay()))continue;
+  if(fullyPaused(m,s0))continue;
+  const ok=hit(m,pval(m,s0));
+  if(i===0){if(ok)n++;continue}
+  if(ok){n++;continue}
+  const k=ds(s0).slice(0,7);
+  if((used[k]||0)<N){used[k]=(used[k]||0)+1;continue}
+  break}
+ return{n,used:used[ds(new Date()).slice(0,7)]||0}}
 const rlist=()=>ordered().filter(m=>due(m,pd(day))&&!pausedOn(m,pd(day)));
 const goal=m=>goal0(m)+(dayTxt(m)?' · '+dayTxt(m):'');
 function mstats(m){
@@ -243,11 +279,11 @@ function vDash(){
  if(!S.metrics.length)return'<h1>Dashboard</h1>'+empty();
  let tot=0,hits=0;
  const cards=ordered().filter(m=>!isPaused(m)).map(m=>{
-  const{rows,done,met,streak}=mstats(m);tot+=done.length;hits+=met;
+  const{rows,done,met}=mstats(m);tot+=done.length;hits+=met;const fz=fullStreak(m);
   const last=done[done.length-1],ok=last&&hit(m,last.v),n=done.length||1,avg=done.reduce((a,r)=>a+r.v,0)/n;
   return`<div class="card"><div class="row sp"><div><h2>${esc(m.name)}</h2><div class="mut">${esc(goal(m))} · ${LVN[lvl(m)]}</div></div>${last?`<span class="chip ${ok?'':'no'}">Last ${m.period}: ${ok?'met':'missed'}</span>`:''}</div>
-  <div class="stats"><div><b>${Math.round(met/n*100)}%</b><span class="mut">hit rate</span></div><div><b>${streak}</b><span class="mut">${m.period} streak</span></div><div><b>${fmt(avg)}</b><span class="mut">typical ${m.period}</span></div></div>${chart(m,rows)}</div>`}).join('');
- return`<h1>Dashboard</h1><div class="card row sp"><div><h2>Overall hit rate</h2><div class="mut">Completed periods, last 8 per metric</div></div><b style="font-size:28px">${tot?Math.round(hits/tot*100)+'%':'–'}</b></div>`+cards+`<p class="mut">Solid bars hit the goal (for “avoid” metrics, that means staying within the limit), faded bars missed it, and the outlined bar is the period in progress.</p>`}
+  <div class="stats"><div><b>${Math.round(met/n*100)}%</b><span class="mut">hit rate</span></div><div><b>${fz.n}</b><span class="mut">${m.period} streak</span></div><div><b>${fmt(avg)}</b><span class="mut">typical ${m.period}</span></div></div>${fz.used?`<div class="mut" style="margin:8px 0 0;font-size:13px">Streak freezes used this month: ${fz.used} of ${freezesPer()}</div>`:''}${chart(m,rows)}</div>`}).join('');
+ return`<h1>Dashboard</h1><div class="card row sp"><div><h2>Overall hit rate</h2><div class="mut">Completed periods, last 8 per metric</div></div><b style="font-size:28px">${tot?Math.round(hits/tot*100)+'%':'–'}</b></div>`+sugCards()+insightCard()+cards+`<p class="mut">Solid bars hit the goal (for “avoid” metrics, that means staying within the limit), faded bars missed it, and the outlined bar is the period in progress.</p>`}
 
 function vMetrics(){
  const row=(m,pz)=>`<div class="card mrow" ${pz?'style="opacity:.62" ':''}data-edit="${m.id}" role="button" tabindex="0"><div><h2>${esc(m.name)}</h2><div class="mut">${esc(goal(m))}</div></div><span class="row" style="gap:2px"><button class="ghost" data-pause="${m.id}">${pz?'Resume':'Pause'}</button><span class="mut">Edit ›</span></span></div>`;
@@ -259,7 +295,8 @@ function curTheme(){try{return localStorage.getItem('checkin-theme')||'auto'}cat
 function vSettings(){
  const th=curTheme(),url=location.href.split('#')[0].replace(/[^\/]*$/,'')+'index.html#recap';
  return`<h1>Settings</h1>${acctCard()}${sess?pwCard():''}
- ${sess?pushCard():''}<div class="card"><h2>Appearance</h2><div class="seg p" data-sk="theme" style="--n:3;margin-top:10px"><i class="pill" style="--i:${['auto','light','dark'].indexOf(th)}"></i>${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button data-th="${v}" class="${th===v?'on':''}">${l}</button>`).join('')}</div><div class="mut" style="margin:14px 0 6px">Animations</div><div class="seg p" data-sk="motion" style="--n:2"><i class="pill" style="--i:${curMotion()==='on'?1:0}"></i>${[['auto','Auto'],['on','Always on']].map(([v,l])=>`<button data-mo="${v}" class="${(curMotion()==='on'?'on':'auto')===v?'on':''}">${l}</button>`).join('')}</div><p class="mut" style="margin:8px 0 0">Auto follows your phone’s Reduce Motion setting. Choose Always on if the gliding animations aren’t showing.</p></div>
+ ${freezeCard()}${sess?pushCard():''}<div class="card"><h2>Appearance</h2><div class="seg p" data-sk="theme" style="--n:3;margin-top:10px"><i class="pill" style="--i:${['auto','light','dark'].indexOf(th)}"></i>${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button data-th="${v}" class="${th===v?'on':''}">${l}</button>`).join('')}</div><div class="mut" style="margin:14px 0 8px">Accent colour</div><div class="row" style="gap:10px;flex-wrap:wrap">${ACCS.map(a=>`<button class="sw ${curAccent()===a[0]?'sel':''}" data-ac="${a[0]}" style="--c:${a[1]}" aria-label="${a[2]}">${curAccent()===a[0]?'✓':''}</button>`).join('')}</div>
+ <div class="mut" style="margin:14px 0 6px">Animations</div><div class="seg p" data-sk="motion" style="--n:2"><i class="pill" style="--i:${curMotion()==='on'?1:0}"></i>${[['auto','Auto'],['on','Always on']].map(([v,l])=>`<button data-mo="${v}" class="${(curMotion()==='on'?'on':'auto')===v?'on':''}">${l}</button>`).join('')}</div><p class="mut" style="margin:8px 0 0">Auto follows your phone’s Reduce Motion setting. Choose Always on if the gliding animations aren’t showing.</p></div>
  <div class="card"><h2>Guide</h2><p class="mut" style="margin:6px 0 12px">A one-minute walkthrough of building metrics that stick.</p><button data-act="tut">Open the guide</button></div>
  <div class="card"><h2>Shortcut</h2><p class="mut">In Shortcuts, create a Personal Automation for a time of day (say Monday 9:00), add an <b>Open App</b> action and choose Check-in. If it isn’t listed, use <b>Open URLs</b> with the link below instead, though that opens in Safari.</p><input readonly value="${esc(url)}" onfocus="this.select()"></div>
  <div class="card"><h2>Backup</h2><p class="mut">Your data is also saved to your account when you’re logged in. Export it to keep your own copy or move it somewhere else.</p><textarea id="bk" placeholder="Exported data appears here. Paste data here to import.">${esc(backup)}</textarea><div class="row" style="margin-top:8px"><button data-act="export">Export</button><button data-act="import">Import</button><button data-act="csv">CSV</button></div></div>${sess?dangerCard():''}`}
@@ -312,8 +349,10 @@ function recapHTML(){
    const shown=m.type==='yesno'?(m.avoid?(v===true?'Slipped':'Avoided ✓'):(v===true?'Done ✓':'Skipped')):(v===undefined?'–':fmt(v)+(m.unit?' '+esc(m.unit):''));
    return`<div class="rr"><span>${esc(m.name)}</span><b>${shown}</b><small>${m.avoid?(met?'Within your limit this '+m.period:fmt(cur)+' vs a max of '+fmt(m.target)+' this '+m.period):met?'Target met this '+m.period:fmt(cur)+' of '+fmt(m.target)+' this '+m.period}</small></div>`}).join('');
   const q=QUOTES[(Math.floor(d.getTime()/864e5)*37)%QUOTES.length];
-  body=`<div class="rs"><div class="rk">${d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}</div><h2 class="rt">${WRAPS[(Math.floor(d.getTime()/864e5)*11+3)%WRAPS.length]}</h2><div class="rl">${rows}</div><p class="rq">“${q}”</p><button class="rnext" data-r="done">Finish</button></div>`}
- return`<div class="rc" style="--rc:hsl(${hue} 62% 34%)"><div class="rp">${bars}</div><div class="rh"><button data-r="back" ${i===0?'style="visibility:hidden"':''}>‹ Back</button><button data-r="x" aria-label="Close recap">✕</button></div>${body}</div>`}
+  if(!R.mil)R.mil=milestones(ms);
+  const mil=R.mil.map(x=>`<div class="ms"><b>${x.th}</b> ${x.m.period}${x.th>1?'s':''} in a row<span>${esc(x.m.name)}</span></div>`).join('');
+  body=`<div class="rs"><div class="rk">${d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}</div><h2 class="rt">${WRAPS[(Math.floor(d.getTime()/864e5)*11+3)%WRAPS.length]}</h2>${mil}<div class="rl">${rows}</div><p class="rq">“${q}”</p><button class="rnext" data-r="done">Finish</button></div>`}
+ return`<div class="rc" style="--rc:hsl(${hue} 62% 34%)">${i>=n&&R.mil&&R.mil.length?confetti():''}<div class="rp">${bars}</div><div class="rh"><button data-r="back" ${i===0?'style="visibility:hidden"':''}>‹ Back</button><button data-r="x" aria-label="Close recap">✕</button></div>${body}</div>`}
 function rrender(){
  document.getElementById('recap').innerHTML=R?recapHTML():'';
  document.body.style.overflow=R?'hidden':''}
@@ -374,7 +413,7 @@ function edSave(){
  if(!name){E.err='Give it a name.';edRender();return}
  if(!(av?g>=0:g>0)){E.err=av?'Enter 0 or more.':'Enter a target above 0.';edRender();return}
  const yn=d.type==='yesno',o={name,type:d.type,period:d.period,target:g,unit:yn?'':d.unit.trim(),agg:d.type==='number'?d.agg:'sum',max:yn?0:(parseFloat(d.max)||0),avoid:av,level:d.level,days:d.days.length<7?d.days.slice():[]};
- if(E.id)Object.assign(S.metrics.find(m=>m.id===E.id),o);else S.metrics.push(Object.assign({id:uid()},o));
+ if(E.id)Object.assign(S.metrics.find(m=>m.id===E.id),o);else S.metrics.push(Object.assign({id:uid(),created:ds(new Date())},o));
  save();edClose();render()}
 document.addEventListener('click',e=>{
  if(e.target.closest('[data-pause]'))return;
@@ -700,6 +739,82 @@ document.addEventListener('click',async e=>{
    PS.msg=r.ok?'Test sent. It should arrive in a few seconds.':(r.status===404?'The reminder function isn’t deployed yet.':'Couldn’t send the test ('+r.status+').');render()}
  }catch(x){PS.msg='Something went wrong: '+(x.message||x);render()}});
 if(pushOK()&&Notification.permission==='granted')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---- accents, freezes, suggestions, insights, milestones ---- */
+const ACCS=[['blue','#2f55e0','Blue'],['violet','#7048e8','Violet'],['teal','#0f8b8d','Teal'],['green','#2f9e44','Green'],['orange','#e8590c','Orange'],['pink','#d6336c','Pink']];
+function curAccent(){try{return localStorage.getItem('checkin-accent')||'blue'}catch(e){return'blue'}}
+function freezeCard(){return`<div class="card"><h2>Streak freezes</h2><p class="mut" style="margin:6px 0 12px">A freeze quietly covers a missed day or week so a streak survives. Each metric gets this many every month.</p><div class="row sp"><span>Freezes per month</span><div class="step"><button data-fz="-1" aria-label="Fewer">−</button><span class="sv" style="display:inline-flex;align-items:center;justify-content:center;min-width:54px">${freezesPer()}</span><button data-fz="1" aria-label="More">+</button></div></div></div>`}
+document.addEventListener('click',e=>{
+ const a=e.target.closest('[data-ac]'),z=e.target.closest('[data-fz]');
+ if(a){const v=a.dataset.ac;try{if(v==='blue')localStorage.removeItem('checkin-accent');else localStorage.setItem('checkin-accent',v)}catch(x){}
+  if(v==='blue')document.documentElement.removeAttribute('data-accent');else document.documentElement.setAttribute('data-accent',v);render()}
+ else if(z){const v=Math.max(0,Math.min(10,freezesPer()+(+z.dataset.fz)));try{localStorage.setItem('checkin-freezes',String(v))}catch(x){}render()}});
+
+function sugAll(){
+ let st={};try{st=JSON.parse(localStorage.getItem('checkin-sug')||'{}')}catch(e){}
+ const today=ds(new Date()),out=[];
+ ordered().filter(m=>!isPaused(m)).forEach(m=>{
+  if(st[m.id]&&st[m.id].until>today)return;
+  const first=firstDate(m);if(!first)return;
+  const rows=mstats(m).done.filter(r=>ds(r.s)>=first).slice(-6);if(rows.length<6)return;
+  const vals=rows.map(r=>r.v),n=rows.length,ok=rows.filter(r=>hit(m,r.v)).length,step=tstep(m);
+  const avg=vals.reduce((a,b)=>a+b,0)/n,mx=Math.max.apply(null,vals),med=vals.slice().sort((a,b)=>a-b)[Math.floor(n/2)];
+  const cap={day:1,week:7,month:28,year:365}[m.period];let g=null;
+  if(ok===n){
+   if(!m.avoid){
+    if(m.type==='yesno'){if(m.target<cap)g={t:m.target+1,kind:'raise'}}
+    else if(avg>=m.target*1.15){const t=Math.round(Math.min(avg,m.target*1.25)/step)*step;if(t>m.target)g={t:fmt(t),kind:'raise'}}}
+   else{const t=m.type==='yesno'?m.target-1:Math.ceil(mx/step)*step;if(m.target>0&&t>=0&&t<m.target&&mx<=t)g={t:fmt(t),kind:'tighten'}}}
+  else if(ok<=2){
+   if(!m.avoid){
+    if(m.type==='yesno'){if(m.target>1)g={t:m.target-1,kind:'ease'}}
+    else{const t=Math.max(step,Math.ceil(Math.max(med,avg)/step)*step);if(t<m.target)g={t:fmt(t),kind:'ease'}}}
+   else{const t=Math.ceil(Math.max(med,avg)/step)*step;if(t>m.target)g={t:fmt(t),kind:'loosen'}}}
+  if(g){g.m=m;g.ok=ok;g.n=n;out.push(g)}});
+ return out.slice(0,2)}
+function sugCards(){return sugAll().map(g=>{
+ const m=g.m,un=m.type==='yesno'?' times a '+m.period:(m.unit?' '+m.unit:'')+' per '+m.period;
+ const msg={raise:`Hit ${g.ok} of ${g.n} ${m.period}s. Raise the target to ${g.t}${un}?`,tighten:`Within the limit ${g.n} of ${g.n} ${m.period}s. Lower the limit to ${g.t}${un}?`,ease:`Hit only ${g.ok} of ${g.n} ${m.period}s. Try ${g.t}${un} for now?`,loosen:`Over the limit in ${g.n-g.ok} of ${g.n} ${m.period}s. Raise the limit to ${g.t}${un}?`}[g.kind];
+ return`<div class="card"><div class="mut" style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase">Suggestion · ${esc(m.name)}</div><p style="margin:8px 0 12px">${msg}</p><div class="row"><button class="pri" data-sg="apply" data-id="${m.id}" data-t="${g.t}">Change to ${g.t}</button><button class="ghost" data-sg="no" data-id="${m.id}">Not now</button></div></div>`}).join('')}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-sg]');if(!b)return;
+ const m=S.metrics.find(x=>x.id===b.dataset.id);if(!m)return;
+ let st={};try{st=JSON.parse(localStorage.getItem('checkin-sug')||'{}')}catch(x){}
+ const until=k=>{const d=new Date();d.setDate(d.getDate()+k);return ds(d)};
+ if(b.dataset.sg==='apply'){m.target=parseFloat(b.dataset.t);st[m.id]={until:until(28)};save()}else st[m.id]={until:until(14)};
+ try{localStorage.setItem('checkin-sug',JSON.stringify(st))}catch(x){}
+ render()});
+
+function insightList(){
+ const act=ordered().filter(m=>!isPaused(m)),out=[],t0=new Date();t0.setHours(0,0,0,0);
+ const obs=[];
+ for(let i=1;i<=56;i++){const d=new Date(t0);d.setDate(d.getDate()-i);
+  act.filter(m=>m.period==='day').forEach(m=>{const f=firstDate(m);if(!f||ds(d)<f||!due(m,d)||pausedOn(m,d))return;obs.push({i,wd:d.getDay(),met:hit(m,pval(m,d))})})}
+ if(obs.length>=20){
+  const by={};obs.forEach(o=>{const b=by[o.wd]=by[o.wd]||{n:0,k:0};b.n++;if(o.met)b.k++});
+  const arr=Object.keys(by).map(w=>({w:+w,r:by[w].k/by[w].n,n:by[w].n})).filter(x=>x.n>=6).sort((a,b)=>b.r-a.r);
+  if(arr.length>=3&&arr[0].r-arr[arr.length-1].r>=0.15){const hi=arr[0],lo=arr[arr.length-1];out.push(`${DAYF[hi.w]} is your strongest day (${Math.round(hi.r*100)}%).`);out.push(`${DAYF[lo.w]}s are the toughest (${Math.round(lo.r*100)}%).`)}
+  const rate=a=>a.filter(o=>o.met).length/a.length,rec=obs.filter(o=>o.i<=28),prev=obs.filter(o=>o.i>28);
+  if(rec.length>=10&&prev.length>=10){const dl=Math.round((rate(rec)-rate(prev))*100);if(Math.abs(dl)>=5)out.push(`${dl>0?'Up':'Down'} ${Math.abs(dl)} points on the four weeks before.`)}}
+ let best=null;act.forEach(m=>{const f=fullStreak(m);if(f.n>=3&&(!best||f.n>best.n))best={m,n:f.n}});
+ if(best)out.push(`Longest streak running: ${best.m.name}, ${best.n} ${best.m.period}${best.n>1?'s':''}.`);
+ const weak=act.map(m=>{const f=firstDate(m),rows=mstats(m).done.filter(r=>f&&ds(r.s)>=f);return{m,n:rows.length,r:rows.length?rows.filter(r=>hit(m,r.v)).length/rows.length:1}}).filter(x=>x.n>=4).sort((a,b)=>a.r-b.r)[0];
+ if(weak&&weak.r<0.6)out.push(`${weak.m.name} needs attention: hit ${Math.round(weak.r*100)}% of recent ${weak.m.period}s.`);
+ return{list:out.slice(0,4),obs:obs.length}}
+function insightCard(){
+ const r=insightList();
+ if(r.list.length)return`<div class="card"><h2>Insights</h2>${r.list.map(t=>`<p style="margin:8px 0 0">${esc(t)}</p>`).join('')}</div>`;
+ return r.obs<20?'<div class="card"><h2>Insights</h2><p class="mut" style="margin:8px 0 0">Keep logging for a couple of weeks and patterns will show up here.</p></div>':''}
+
+function milestones(ms){
+ if(day!==ds(new Date()))return[];
+ let seen={};try{seen=JSON.parse(localStorage.getItem('checkin-ms')||'{}')}catch(e){}
+ const out=[];
+ ms.forEach(m=>{const n=fullStreak(m).n,th=MILES.filter(x=>x<=n).pop()||0,was=seen[m.id]||0;
+  if(th>was){out.push({m,th,n});seen[m.id]=th}else if(th<was)seen[m.id]=th});
+ try{localStorage.setItem('checkin-ms',JSON.stringify(seen))}catch(e){}
+ return out}
+function confetti(){let h='';for(let i=0;i<26;i++){const w=6+Math.round(Math.random()*6);h+=`<i style="left:${Math.round(Math.random()*100)}%;width:${w}px;height:${Math.round(w*1.6)}px;background:hsl(${Math.floor(Math.random()*360)} 85% 62%);animation-duration:${(2.2+Math.random()*1.8).toFixed(2)}s;animation-delay:${(Math.random()*1.6).toFixed(2)}s"></i>`}return`<div class="conf">${h}</div>`}
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-pause]');if(!b)return;
  const m=S.metrics.find(x=>x.id===b.dataset.pause);if(!m)return;
