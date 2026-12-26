@@ -5,7 +5,7 @@
  if(window.__sq)return;window.__sq=1;
  var root=document.documentElement;
  if(window.CSS&&CSS.supports&&CSS.supports('corner-shape','squircle')){root.classList.add('sq-native');return}
- var SM=0.6,SEL='.card,button,input:not([type=range]),textarea,.step,.seg,.pill,.pill2,.tpl,.lnk,.logo';
+ var SM=0.6,SEL='.card,button,input:not([type=range]),textarea,.step,.seg,.pill,.pill2,.tpl,.lnk,.logo,.ms,.sw';
  var rad=function(x){return x*Math.PI/180},f=function(n){return Math.round(n*100)/100};
  function path(w,h,r){
   var m=Math.min(w,h)/2,s=SM;r=Math.min(r,m);
