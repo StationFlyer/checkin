@@ -151,6 +151,15 @@ html.sq-native *{corner-shape:squircle}
 .conf{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2}
 .conf i{position:absolute;top:-24px;border-radius:2px;opacity:0;animation:fall linear forwards}
 @keyframes fall{0%{transform:translateY(0) rotate(0);opacity:1}100%{transform:translateY(110vh) rotate(560deg);opacity:1}}
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:14px;background:var(--text);color:var(--bg);padding:8px 8px 8px 16px;border-radius:16px;font-size:15px;max-width:calc(100% - 32px);animation:toastIn .45s var(--spring)}
+.toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toast button{background:var(--acc);color:var(--bg);padding:8px 14px;font-weight:700}
+.toast.out{animation:toastOut .25s ease-in forwards}
+@keyframes toastIn{from{transform:translate(-50%,24px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+@keyframes toastOut{to{transform:translate(-50%,12px);opacity:0}}
+.donehd{display:flex;width:100%;justify-content:space-between;align-items:center;padding:12px 4px;background:none;color:var(--mut);font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.chev{display:inline-block;font-size:18px;transition:transform .4s var(--spring)}.chev.open{transform:rotate(90deg)}
+.dn{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s var(--ease)}.dn.open{grid-template-rows:1fr}.dn>div{overflow:hidden}
 </style>
 </head>
 <body>
@@ -172,7 +181,7 @@ let snap=cl({metrics:S.metrics,log:S.log});
 function stamp(){
  const now=Date.now(),pm={},cm={};S.lt=S.lt||{};S.del=S.del||{};
  snap.metrics.forEach(m=>{pm[m.id]=m});
- S.metrics.forEach(m=>{cm[m.id]=m;const o=pm[m.id];if(!o)m.ts=now;else{const a=Object.assign({},o),b=Object.assign({},m);delete a.ts;delete b.ts;if(sj(a)!==sj(b))m.ts=now}});
+ S.metrics.forEach(m=>{cm[m.id]=m;delete S.del[m.id];const o=pm[m.id];if(!o)m.ts=now;else{const a=Object.assign({},o),b=Object.assign({},m);delete a.ts;delete b.ts;if(sj(a)!==sj(b))m.ts=now}});
  Object.keys(pm).forEach(id=>{if(!cm[id]){S.del[id]=now;delete S.lt[id]}});
  Object.keys(cm).forEach(id=>{const a=snap.log[id]||{},b=S.log[id]||{};
   new Set(Object.keys(a).concat(Object.keys(b))).forEach(d=>{if(sj(a[d])!==sj(b[d])){(S.lt[id]=S.lt[id]||{})[d]=now}})});
@@ -258,9 +267,15 @@ function vToday(){
    ?`<button class="${v===true?'on':''}${BUMP&&BUMP.id===m.id?' pop':''}" data-yn="${m.id}">${m.avoid?(v===true?'Slipped':'I did this'):(v===true?'Done ✓':'Mark done')}</button>`
    :stepCtl(m,v);
   return`<div class="card" ${due(m,d)?'':'style="opacity:.65"'}><div class="row sp"><div><h2>${esc(m.name)}</h2><div class="mut">${m.avoid?fmt(cur)+' (max '+fmt(m.target)+')':fmt(cur)+' of '+fmt(m.target)}${m.unit&&m.type!=='yesno'?' '+esc(m.unit):''} this ${m.period}${m.type==='number'&&m.agg==='avg'?' (avg)':''}</div></div>${ctl}</div><div class="bar"><i data-bk="${m.id}-${day}" data-w="${pct}" style="width:${pct}%${m.avoid&&cur>m.target?';background:var(--bad)':''}"></i></div></div>`};
- const vis=ordered().filter(m=>!pausedOn(m,d)),sch=vis.filter(m=>due(m,d)),off=vis.filter(m=>!due(m,d)),multi=new Set(sch.map(lvl)).size>1;
+ const vis=ordered().filter(m=>!pausedOn(m,d)),sch=vis.filter(m=>due(m,d)),off=vis.filter(m=>!due(m,d));
+ const fin=sch.filter(m=>finished(m,d)),jf=m=>JUST[m.id]>Date.now();
+ if(PD.day===day)fin.forEach(m=>{if(!PD.ids.has(m.id)&&!JUST[m.id]){JUST[m.id]=Date.now()+1100;setTimeout(render,1200)}});
+ PD={day,ids:new Set(fin.map(m=>m.id))};
+ const todo=sch.filter(m=>!fin.includes(m)||jf(m)),done=sch.filter(m=>fin.includes(m)&&!jf(m)),multi=new Set(todo.map(lvl)).size>1;
  let items='',last='';
- sch.forEach(m=>{if(multi&&lvl(m)!==last){last=lvl(m);items+=`<div class="lvh">${LVN[last]}</div>`}items+=card(m)});
+ todo.forEach(m=>{if(multi&&lvl(m)!==last){last=lvl(m);items+=`<div class="lvh">${LVN[last]}</div>`}items+=card(m)});
+ if(!todo.length&&done.length)items+='<div class="card empty"><h2>All done</h2><p class="mut" style="margin:6px 0 0">Everything’s checked off for now.</p></div>';
+ if(done.length)items+=`<button class="donehd" data-donet="1"><span>Done · ${done.length}</span><span class="chev ${DONEOPEN?'open':''}">›</span></button><div class="dn ${DONEOPEN?'open':''}"><div>${done.map(card).join('')}</div></div>`;
  if(off.length)items+=`<div class="lvh">${isToday?'Not scheduled today':'Not scheduled that day'}</div>`+off.map(card).join('');
  if(!vis.length)items+='<p class="mut" style="text-align:center;margin-top:24px">All your metrics are paused. Resume one from the Metrics tab.</p>';
  return'<h1>Check-in</h1>'+syncbar()+'<button class="pri" style="width:100%;padding:14px;font-size:17px;margin-bottom:14px" data-act="recap">Start daily recap</button>'+head+items}
@@ -320,12 +335,12 @@ document.addEventListener('click',e=>{
  if(t.dataset.r){recapAct(t.dataset.r);return}
  if(t.dataset.act==='recap'){R={i:0};rrender();return}
  const yn=t.dataset.yn,del=t.dataset.del,act=t.dataset.act;
- if(yn){const L=S.log[yn]=S.log[yn]||{};if(L[day]===true)delete L[day];else L[day]=true;BUMP={id:yn,dir:1};save();render()}
+ if(yn){const k='yn:'+yn+':'+day,sn=undoMark(k),mm=S.metrics.find(x=>x.id===yn)||{name:''};const L=S.log[yn]=S.log[yn]||{},was=L[day]===true;if(was)delete L[day];else L[day]=true;BUMP={id:yn,dir:1};save();render();offerUndo(was?'Cleared '+mm.name:(mm.avoid?'Logged '+mm.name:'Marked '+mm.name+' done'),k,sn)}
  else if(act==='prev'||act==='next')changeDay(act==='prev'?-1:1);
  else if(act==='tod'){const dir=day<ds(new Date())?1:-1;day=ds(new Date());render();slide(dir)}
 
  else if(act==='export'){backup=JSON.stringify(S);render();const b=document.getElementById('bk');b.focus();b.select()}
- else if(act==='import'){try{const o=JSON.parse(document.getElementById('bk').value);if(o&&Array.isArray(o.metrics)&&o.log){if(sess)o.owner=sess.uid;else delete o.owner;S=o;backup='';save();render()}else throw 0}catch(x){document.getElementById('bk').value='That doesn’t look like exported data.'}}
+ else if(act==='import'){try{const o=JSON.parse(document.getElementById('bk').value);if(o&&Array.isArray(o.metrics)&&o.log){const sn=undoMark('import');if(sess)o.owner=sess.uid;else delete o.owner;S=o;backup='';save();render();offerUndo('Imported backup','import',sn)}else throw 0}catch(x){document.getElementById('bk').value='That doesn’t look like exported data.'}}
 });
 document.addEventListener('change',e=>{
  const t=e.target;
@@ -413,8 +428,9 @@ function edSave(){
  if(!name){E.err='Give it a name.';edRender();return}
  if(!(av?g>=0:g>0)){E.err=av?'Enter 0 or more.':'Enter a target above 0.';edRender();return}
  const yn=d.type==='yesno',o={name,type:d.type,period:d.period,target:g,unit:yn?'':d.unit.trim(),agg:d.type==='number'?d.agg:'sum',max:yn?0:(parseFloat(d.max)||0),avoid:av,level:d.level,days:d.days.length<7?d.days.slice():[]};
+ const k='edit',sn=undoMark(k),isNew=!E.id;
  if(E.id)Object.assign(S.metrics.find(m=>m.id===E.id),o);else S.metrics.push(Object.assign({id:uid(),created:ds(new Date())},o));
- save();edClose();render()}
+ save();edClose();render();offerUndo((isNew?'Added ':'Saved ')+name,k,sn)}
 document.addEventListener('click',e=>{
  if(e.target.closest('[data-pause]'))return;
  const n=e.target.closest('[data-new],[data-edit],[data-ed],[data-sf]');if(!n)return;
@@ -427,7 +443,7 @@ document.addEventListener('click',e=>{
   edRender()}
  else if(D.ed==='save'&&E)edSave();
  else if(D.ed==='cancel')edClose();
- else if(D.ed==='del'&&E){if(E.armed){S.metrics=S.metrics.filter(m=>m.id!==E.id);delete S.log[E.id];save();edClose();render()}else{E.armed=1;edRender()}}
+ else if(D.ed==='del'&&E){if(E.armed){const k='del',sn=undoMark(k),nm=(S.metrics.find(m=>m.id===E.id)||{}).name;S.metrics=S.metrics.filter(m=>m.id!==E.id);delete S.log[E.id];save();edClose();render();offerUndo('Deleted '+nm,k,sn)}else{E.armed=1;edRender()}}
 });
 document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.ef;if(f&&E)E.d[f]=e.target.value});
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.edit){e.preventDefault();edOpen(e.target.dataset.edit)}});
@@ -544,7 +560,7 @@ document.addEventListener('click',e=>{
  if(b.dataset.st){
   const id=b.dataset.id,m=S.metrics.find(x=>x.id===id),dir=+b.dataset.st,L=S.log[id]=S.log[id]||{},v=L[day];
   if(!m||(v===undefined&&dir<0))return;
-  const st=tstep(m);L[day]=Math.max(0,fmt(Math.round(((v||0)+dir*st)/st)*st));BUMP={id,dir};save();render()}
+  const st=tstep(m),k='st:'+id+':'+day,sn=undoMark(k);L[day]=Math.max(0,fmt(Math.round(((v||0)+dir*st)/st)*st));BUMP={id,dir};save();render();offerUndo(m.name+': '+fmt(L[day])+(m.unit?' '+m.unit:''),k,sn)}
  else if(b.dataset.svo){TE=b.dataset.svo;render();const i=document.querySelector('input.sv');if(i){i.focus();i.select()}}
  else if(b.dataset.est&&E){
   const d=E.d,st=d.type==='number'?0.5:1,dir=+b.dataset.est,min=d.avoid?0:st;
@@ -554,9 +570,9 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('focusout',e=>{
  const t=e.target,D=t.dataset||{};
- if(D.sv&&TE===D.sv){const L=S.log[D.sv]=S.log[D.sv]||{},v=t.value.trim().replace(',','.');TE=null;
+ if(D.sv&&TE===D.sv){const L=S.log[D.sv]=S.log[D.sv]||{},v=t.value.trim().replace(',','.');TE=null;const k='st:'+D.sv+':'+day,sn=undoMark(k),mm=S.metrics.find(x=>x.id===D.sv)||{name:'',unit:''};
   if(v==='')delete L[day];else{const n=parseFloat(v);if(isFinite(n))L[day]=Math.max(0,n)}
-  save();render()}
+  save();render();offerUndo(mm.name+(L[day]===undefined?': cleared':': '+fmt(L[day])+(mm.unit?' '+mm.unit:'')),k,sn)}
  else if(D.ef==='target'&&E&&E.te){E.te=false;edRender()}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('sv')&&e.target.tagName==='INPUT')e.target.blur()});
@@ -781,9 +797,10 @@ document.addEventListener('click',e=>{
  const m=S.metrics.find(x=>x.id===b.dataset.id);if(!m)return;
  let st={};try{st=JSON.parse(localStorage.getItem('checkin-sug')||'{}')}catch(x){}
  const until=k=>{const d=new Date();d.setDate(d.getDate()+k);return ds(d)};
+ const k='sg:'+m.id,sn=undoMark(k);
  if(b.dataset.sg==='apply'){m.target=parseFloat(b.dataset.t);st[m.id]={until:until(28)};save()}else st[m.id]={until:until(14)};
  try{localStorage.setItem('checkin-sug',JSON.stringify(st))}catch(x){}
- render()});
+ render();if(b.dataset.sg==='apply')offerUndo('Changed '+m.name+' target',k,sn)});
 
 function insightList(){
  const act=ordered().filter(m=>!isPaused(m)),out=[],t0=new Date();t0.setHours(0,0,0,0);
@@ -815,13 +832,40 @@ function milestones(ms){
  try{localStorage.setItem('checkin-ms',JSON.stringify(seen))}catch(e){}
  return out}
 function confetti(){let h='';for(let i=0;i<26;i++){const w=6+Math.round(Math.random()*6);h+=`<i style="left:${Math.round(Math.random()*100)}%;width:${w}px;height:${Math.round(w*1.6)}px;background:hsl(${Math.floor(Math.random()*360)} 85% 62%);animation-duration:${(2.2+Math.random()*1.8).toFixed(2)}s;animation-delay:${(Math.random()*1.6).toFixed(2)}s"></i>`}return`<div class="conf">${h}</div>`}
+
+/* ---- undo + Done group ---- */
+let UNDO=null,undoT=null,PD={day:null,ids:new Set()},JUST={},DONEOPEN=(()=>{try{return localStorage.getItem('checkin-done')==='1'}catch(e){return false}})();
+function finished(m,d){
+ const v=(S.log[m.id]||{})[ds(d)];
+ if(m.avoid)return v!==undefined;
+ return m.target>0&&pval(m,pstart(d,m.period))>=m.target}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-donet]');if(!b)return;
+ DONEOPEN=!DONEOPEN;try{localStorage.setItem('checkin-done',DONEOPEN?'1':'0')}catch(x){}render()});
+function undoMark(key){return UNDO&&UNDO.key===key&&UNDO.exp>Date.now()?UNDO.snap:cl({metrics:S.metrics,log:S.log})}
+function hideToast(){
+ const t=document.getElementById('toast');UNDO=null;clearTimeout(undoT);
+ if(t){t.classList.add('out');setTimeout(()=>{if(!UNDO&&t.parentNode)t.remove()},260)}}
+function offerUndo(label,key,snapBefore){
+ const now=Date.now();
+ UNDO={label,key,snap:snapBefore,exp:now+6000};
+ const old=document.getElementById('toast');if(old)old.remove();
+ const t=document.createElement('div');t.id='toast';t.className='toast';t.setAttribute('role','status');
+ t.innerHTML=`<span>${esc(label)}</span><button data-undo="1">Undo</button>`;
+ document.body.appendChild(t);
+ clearTimeout(undoT);undoT=setTimeout(hideToast,6000)}
+function doUndo(){
+ if(!UNDO||UNDO.exp<Date.now())return;
+ const u=UNDO;hideToast();
+ S.metrics=cl(u.snap.metrics);S.log=cl(u.snap.log);save();render()}
+document.addEventListener('click',e=>{if(e.target.closest('[data-undo]'))doUndo()});
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-pause]');if(!b)return;
  const m=S.metrics.find(x=>x.id===b.dataset.pause);if(!m)return;
- m.pauses=m.pauses||[];
+ const k='pause:'+m.id,sn=undoMark(k),was=isPaused(m);m.pauses=m.pauses||[];
  if(isPaused(m)){const l=m.pauses[m.pauses.length-1],y=new Date();y.setDate(y.getDate()-1);l.to=ds(y);if(l.to<l.from)m.pauses.pop()}
  else m.pauses.push({from:ds(new Date()),to:null});
- save();render()});
+ save();render();offerUndo((was?'Resumed ':'Paused ')+m.name,k,sn)});
 document.addEventListener('click',e=>{
  const m=e.target.closest('[data-mo]');if(!m)return;
  try{if(m.dataset.mo==='on')localStorage.setItem('checkin-motion','on');else localStorage.removeItem('checkin-motion')}catch(x){}
